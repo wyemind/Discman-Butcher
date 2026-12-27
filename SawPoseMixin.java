@@ -1,0 +1,28 @@
+package discman.mixin;
+
+import discman.Discman;
+import net.minecraft.client.model.ModelPart;
+import net.minecraft.client.render.entity.model.BipedEntityModel;
+import net.minecraft.entity.LivingEntity;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(BipedEntityModel.class)
+public class SawPoseMixin {
+    @Shadow @Final public ModelPart rightArm;
+    @Shadow @Final public ModelPart leftArm;
+
+    @Inject(method = "setAngles(Lnet/minecraft/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
+    private void discman$hold(LivingEntity e, float a, float b, float c, float d, float f, CallbackInfo ci) {
+        if (!e.getMainHandStack().isOf(Discman.ITEM)) return;
+        rightArm.pitch = -0.55f;
+        rightArm.yaw = -0.1f;
+        leftArm.pitch = -0.95f;
+        leftArm.yaw = 0.65f;
+        rightArm.roll = leftArm.roll = 0;
+    }
+}

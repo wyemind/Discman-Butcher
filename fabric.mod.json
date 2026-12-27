@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "discman",
+  "version": "0.1.0",
+  "name": "Discman Butcher",
+  "environment": "*",
+  "mixins": ["discman.mixins.json"],
+  "entrypoints": {
+    "main": ["discman.Discman"],
+    "client": ["discman.client.DiscmanClient"]
+  },
+  "depends": { "fabricloader": ">=0.14", "fabric": "*", "minecraft": "1.18.2", "java": ">=17" }
+}
