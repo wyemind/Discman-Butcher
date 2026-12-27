@@ -43,12 +43,12 @@ public class FirstPersonSawMixin {
 
         m.push();
         m.translate(0.46 - 0.2 * a - 0.08 * tilt + MathHelper.sin(t * 90) * 0.008 * a,
-                -0.40 - equip * 0.6 + 0.04 * a + MathHelper.sin(t * 77) * 0.008 * a,
+                -0.43 - equip * 0.6 + 0.04 * a + MathHelper.sin(t * 77) * 0.008 * a,
                 -0.82 - 0.2 * a);
         m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(101 + 8 * a));
-        m.multiply(Vec3f.POSITIVE_Z.getDegreesQuaternion(7 - 4 * a + MathHelper.sin(t * 9) * 10 * a));
+        m.multiply(Vec3f.POSITIVE_Z.getDegreesQuaternion(21 - 10 * a + MathHelper.sin(t * 9) * 10 * a));
         m.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(-10 * a - 45 * tilt)); // поворот диском к себе
-        m.scale(0.68f, 0.68f, 0.68f);
+        m.scale(0.82f, 0.82f, 0.82f);
         MinecraftClient.getInstance().getItemRenderer().renderItem(p, item, ModelTransformation.Mode.NONE, false,
                 m, v, p.world, light, OverlayTexture.DEFAULT_UV, p.getId());
         m.pop();

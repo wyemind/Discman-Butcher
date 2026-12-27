@@ -38,7 +38,7 @@ public final class DiscmanRenderer implements BuiltinItemRendererRegistry.Dynami
         float time = (Util.getMeasuringTimeMs() % 1000000L) / 1000f;
         boolean cutting = MinecraftClient.getInstance().options.attackKey.isPressed();
         float pulse = DiscPlayer.pulse;
-        int neon = playing ? hsv(DiscPlayer.hue, 0.95f, 0.65f + 0.35f * pulse) : CRIMSON;
+        int neon = cutting ? hsv(time * 1.7f, 0.95f, 1f) : playing ? hsv(DiscPlayer.hue, 0.95f, 0.65f + 0.35f * pulse) : CRIMSON;
 
         m.push();
         m.translate(0.5, 0.5, 0.5);
@@ -117,6 +117,15 @@ public final class DiscmanRenderer implements BuiltinItemRendererRegistry.Dynami
         for (int i = 0; i < 12; i++) tooth(0.25f + i * 0.052f + offset, -0.078f, 0, neon);
         for (int i = 0; i < 3; i++) tooth(0.90f, -0.055f + i * 0.045f + offset * 0.5f, 90, neon);
         box(0.56f, -0.066f, 0, 0.64f, 0.012f, 0.052f, neon, true);
+        if (cutting) for (int i = 0; i < 36; i++) { // RGB-искры и дуги вдоль цепи
+            float k = (time * (1.6f + i % 5 * 0.25f) + i * 0.137f) % 1f;
+            float sx = 0.25f + (i * 0.173f) % 0.68f - k * 0.16f;
+            float sy = -0.09f - k * (0.05f + i % 7 * 0.022f);
+            float sz = MathHelper.sin(i * 12.9f) * k * 0.13f;
+            float size = 0.022f * (1 - k) + 0.004f;
+            box(sx, sy, sz, size * 2.2f, size, size, hsv(i / 36f + time, 0.9f, 1f), true);
+            if (i % 6 == 0) box(sx, 0.11f + k * 0.07f, sz, 0.008f, 0.04f * (1 - k), 0.008f, hsv(i / 12f - time, 0.9f, 1f), true);
+        }
         m.pop();
     }
 

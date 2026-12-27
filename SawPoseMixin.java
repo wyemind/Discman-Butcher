@@ -19,6 +19,21 @@ public class SawPoseMixin {
     @Inject(method = "setAngles(Lnet/minecraft/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
     private void discman$hold(LivingEntity e, float a, float b, float c, float d, float f, CallbackInfo ci) {
         if (!e.getMainHandStack().isOf(Discman.ITEM)) return;
+        int shot = e.world.isClient ? discman.client.CineCamera.shotOf(e) : 0;
+        if (shot == discman.FxEntity.COPPER || shot == discman.FxEntity.AMETHYST) {
+            float up = shot == discman.FxEntity.AMETHYST ? -1.9f : discman.client.CineCamera.time() < 50 ? -3.0f : -0.6f;
+            rightArm.pitch = leftArm.pitch = up;
+            rightArm.yaw = -0.35f;
+            leftArm.yaw = 0.35f;
+            rightArm.roll = leftArm.roll = 0;
+            return;
+        }
+        if (shot == discman.FxEntity.GOLD && discman.client.CineCamera.time() > 55) { // сидит на троне
+            BipedEntityModel<?> body = (BipedEntityModel<?>) (Object) this;
+            body.rightLeg.pitch = body.leftLeg.pitch = -1.45f;
+            body.rightLeg.yaw = 0.2f;
+            body.leftLeg.yaw = -0.2f;
+        }
         rightArm.pitch = -0.55f;
         rightArm.yaw = -0.1f;
         leftArm.pitch = -0.95f;

@@ -1,0 +1,92 @@
+package discman.client;
+
+import discman.FxEntity;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.Perspective;
+import net.minecraft.entity.Entity;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.RaycastContext;
+
+/** Кинокамера для ульт. */
+public final class CineCamera {
+    private static int shot, subjectId, targetId, length, time;
+    private static Vec3d pos, look, origin;
+    private static float yaw;
+
+    public static void start(int kind, int subject, int target, int ticks) {
+        MinecraftClient c = MinecraftClient.getInstance();
+        if (c.player == null) return;
+        shot = kind; subjectId = subject; targetId = target; length = ticks; time = 0;
+        pos = look = origin = null;
+        yaw = c.player.getYaw();
+        c.options.setPerspective(Perspective.THIRD_PERSON_BACK);
+    }
+    public static void tick(MinecraftClient c) {
+        if (shot == 0) return;
+        if (c.world == null || ++time >= length) {
+            shot = 0;
+            c.options.setPerspective(Perspective.FIRST_PERSON);
+        }
+    }
+    public static int shotOf(Entity e) { return shot != 0 && e.getId() == subjectId ? shot : 0; }
+    public static int time() { return time; }
+    /** Во время ульты видны только герой и враг. */
+    public static boolean hides(Entity e) {
+        return shot != 0 && e.getId() != subjectId && e.getId() != targetId && !(e instanceof FxEntity);
+    }
+
+    private static Vec3d lerped(Entity e, float d) {
+        return new Vec3d(MathHelper.lerp(d, e.lastRenderX, e.getX()), MathHelper.lerp(d, e.lastRenderY, e.getY()),
+                MathHelper.lerp(d, e.lastRenderZ, e.getZ()));
+    }
+
+    public static Vec3d[] frame(float delta) {
+        MinecraftClient c = MinecraftClient.getInstance();
+        if (shot == 0 || c.world == null) return null;
+        Entity s = c.world.getEntityById(subjectId);
+        if (s == null) return null;
+        Entity foe = c.world.getEntityById(targetId);
+        float t = time + delta;
+        Vec3d at = lerped(s, delta), want, to;
+        if (origin == null) origin = at;
+        Vec3d face = Vec3d.fromPolar(0, yaw), side = new Vec3d(-face.z, 0, face.x);
+        int part;
+        if (shot == FxEntity.COPPER) {
+            part = t < 46 ? 0 : 1;
+            if (part == 0) { want = at.add(face.multiply(6.5 - t * 0.03)).add(side.multiply(2)).add(0, 0.8, 0); to = at.add(0, 2.6, 0); }
+            else { want = at.add(side.multiply(9)).subtract(face.multiply(4)).add(0, 4, 0); to = at.add(face.multiply((t - 46) * 0.3)).add(0, 1.5, 0); }
+        } else if (shot == FxEntity.AMETHYST) {
+            part = t < 30 ? 0 : t < 72 ? 1 : 2;
+            if (part == 0) { want = at.add(face.multiply(2.6 - t * 0.02)).add(0, 1.8, 0); to = at.add(0, 1.6, 0); }
+            else if (part == 1) {
+                double a = Math.atan2(face.z, face.x) + 0.6 + (t - 30) * 0.035;
+                want = at.add(Math.cos(a) * 10, 3.5, Math.sin(a) * 10); to = at.add(face.multiply(3)).add(0, 2.5, 0);
+            } else { want = at.subtract(face.multiply(5)).add(side.multiply(2.2)).add(0, 3, 0); to = at.add(face.multiply(10)).add(0, 1.8, 0); }
+        } else {
+            Vec3d f = foe != null ? lerped(foe, delta) : at.add(face.multiply(8));
+            Vec3d d = new Vec3d(f.x - origin.x, 0.001, f.z - origin.z).normalize(), across = new Vec3d(-d.z, 0, d.x);
+            part = t < 60 ? 0 : t < 95 ? 1 : t < 190 ? 2 : 3;
+            if (part == 0) { want = origin.add(d.multiply(10)).add(across.multiply(5)).add(0, 1, 0); to = at.add(0, 0.5, 0); }
+            else if (part == 1) { want = at.add(d.multiply(4.5 - (t - 60) * 0.03)).add(0, 1.6, 0); to = at.add(0, 1.2, 0); }
+            else if (part == 2) {
+                double k = MathHelper.clamp((t - 130) / 40.0, 0, 1);
+                want = origin.add(across.multiply(14)).subtract(d.multiply(5)).add(0, 9, 0);
+                to = at.add(f.subtract(at).multiply(0.85)).add(0, 12 - 10 * k, 0);
+            } else { want = origin.add(across.multiply(9)).add(0, 5, 0); to = at.add(0, 1, 0); }
+        }
+        HitResult hit = c.world.raycast(new RaycastContext(to, want, RaycastContext.ShapeType.COLLIDER,
+                RaycastContext.FluidHandling.NONE, s));
+        if (hit.getType() != HitResult.Type.MISS) want = hit.getPos().add(to.subtract(hit.getPos()).normalize().multiply(0.3));
+        // плавно внутри плана, резкая склейка между планами
+        if (pos == null || part != lastPart) { pos = want; look = to; }
+        else {
+            pos = pos.add(want.subtract(pos).multiply(0.08));
+            look = look.add(to.subtract(look).multiply(0.12));
+        }
+        lastPart = part;
+        return new Vec3d[]{pos, look};
+    }
+    private static int lastPart;
+}

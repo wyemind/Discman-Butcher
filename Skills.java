@@ -1,0 +1,287 @@
+package discman;
+
+import java.util.*;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityCombatEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.particle.*;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.text.LiteralText;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.Vec3f;
+
+/** Способности дисков. Y: приём, U: ульта. */
+public final class Skills {
+    public static final Identifier KEY = new Identifier("discman", "skill");
+    public static final Identifier CINE = new Identifier("discman", "cine");
+    public static final int COPPER = 2, AMETHYST = 0, GOLD = 3; // номера в Discman.DISCS
+
+    private static class Cast {
+        int kind, t;
+        LivingEntity target;
+        Vec3d start;
+        float yaw, pitch;
+        FxEntity fx;
+    }
+    private static final Map<UUID, Cast> CASTS = new HashMap<>();
+    private static final Map<String, Integer> COOLDOWN = new HashMap<>();
+
+    public static void register() {
+        ServerPlayNetworking.registerGlobalReceiver(KEY, (server, player, handler, buf, sender) -> {
+            int key = buf.readInt();
+            server.execute(() -> use(player, key));
+        });
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
+                Cast c = CASTS.get(p.getUuid());
+                if (c != null) tick(p, c);
+            }
+        });
+        // золото: пассивная добыча
+        ServerEntityCombatEvents.AFTER_KILLED_OTHER_ENTITY.register((world, killer, killed) -> {
+            if (!(killer instanceof PlayerEntity p) || killed instanceof PlayerEntity || disc(p) != GOLD) return;
+            float roll = world.random.nextFloat();
+            if (roll < 0.10f) killed.dropStack(new ItemStack(Items.GOLD_INGOT));
+            if (world.random.nextFloat() < 0.22f) killed.dropStack(new ItemStack(Items.GOLD_NUGGET, 2));
+        });
+    }
+
+    public static int disc(PlayerEntity p) {
+        return p.getMainHandStack().isOf(Discman.ITEM) ? Discman.inserted(p.getMainHandStack()) : -1;
+    }
+
+    /** Во время грозы и дождя медный диск вдвое сильнее. */
+    public static float boost(PlayerEntity p) { return disc(p) == COPPER && p.world.isRaining() ? 2 : 1; }
+
+    /** Эффекты пиления по цели. */
+    public static void sawEffect(ServerPlayerEntity p, LivingEntity e) {
+        ServerWorld w = p.getWorld();
+        Vec3d at = e.getPos().add(0, e.getHeight() / 2, 0);
+        int disc = disc(p);
+        if (disc == COPPER) {
+            particles(w, ParticleTypes.ELECTRIC_SPARK, at, 25, 0.5);
+            if (p.getRandom().nextInt(4) == 0) fx(p, FxEntity.BOLT, e.getPos(), -1, 6);
+        } else if (disc == GOLD) {
+            particles(w, new ItemStackParticleEffect(ParticleTypes.ITEM, new ItemStack(Items.GOLD_NUGGET)), at, 14, 0.4);
+        }
+        for (int i = 0; i < 10; i++) {
+            float h = p.getRandom().nextFloat();
+            float[] c = disc == AMETHYST ? new float[]{0.7f + h * 0.3f, 0.6f + (1 - h) * 0.4f, 1f}
+                    : new float[]{Math.abs(h * 6 - 3) - 1, 2 - Math.abs(h * 6 - 2), 2 - Math.abs(h * 6 - 4)};
+            for (int k = 0; k < 3; k++) c[k] = Math.max(0, Math.min(1, c[k]));
+            particles(w, new DustParticleEffect(new Vec3f(c[0], c[1], c[2]), 1.2f),
+                    at.add(p.getRandom().nextGaussian() * 0.4, p.getRandom().nextGaussian() * 0.4,
+                            p.getRandom().nextGaussian() * 0.4), 1, 0);
+        }
+    }
+
+    private static void use(ServerPlayerEntity p, int key) {
+        int disc = disc(p);
+        if (disc < 0 || CASTS.containsKey(p.getUuid())) return;
+        if (disc == COPPER && key == 1) { if (ready(p, "dash", 160)) dash(p); }
+        else if (disc == COPPER && key == 2) { if (ready(p, "orb", 500)) start(p, FxEntity.COPPER, null, 80); }
+        else if (disc == AMETHYST && key == 1) { if (ready(p, "laser", 200)) start(p, FxEntity.BEAM, null, 0); }
+        else if (disc == AMETHYST && key == 2) { if (ready(p, "spectrum", 700 + 300)) start(p, FxEntity.AMETHYST, null, 100); }
+        else if (disc == GOLD && key == 2) {
+            LivingEntity target = aimed(p);
+            if (target == null) say(p, "Наведи прицел на врага");
+            else if (ready(p, "fist", 900)) start(p, FxEntity.GOLD, target, 220);
+        } else say(p, "У этого диска такой способности пока нет");
+    }
+
+    private static boolean ready(ServerPlayerEntity p, String name, int ticks) {
+        String key = p.getUuidAsString() + name;
+        int now = p.getServer().getTicks(), at = COOLDOWN.getOrDefault(key, 0);
+        if (now < at && at - now <= ticks) { say(p, "Перезарядка: " + ((at - now) / 20 + 1) + " с"); return false; }
+        COOLDOWN.put(key, now + ticks);
+        return true;
+    }
+
+    private static void start(ServerPlayerEntity p, int kind, LivingEntity target, int cine) {
+        Cast c = new Cast();
+        c.kind = kind;
+        c.target = target;
+        c.start = p.getPos();
+        c.yaw = p.getYaw();
+        c.pitch = p.getPitch();
+        CASTS.put(p.getUuid(), c);
+        if (cine == 0) return;
+        // ульта: неуязвимость, декорации и кинокамера
+        p.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, cine + 30, 4, false, false));
+        c.fx = fx(p, kind, p.getPos(), target == null ? -1 : target.getId(), cine);
+        c.fx.aim(c.yaw, 0, 0);
+        PacketByteBuf buf = PacketByteBufs.create();
+        buf.writeInt(kind);
+        buf.writeInt(p.getId());
+        buf.writeInt(target == null ? -1 : target.getId());
+        buf.writeInt(cine);
+        ServerPlayNetworking.send(p, CINE, buf);
+    }
+
+    private static void tick(ServerPlayerEntity p, Cast c) {
+        int t = ++c.t;
+        if (!p.isAlive() || t > 420) { end(p); return; }
+        ServerWorld w = p.getWorld();
+        float power = boost(p);
+        switch (c.kind) {
+            case FxEntity.BEAM -> { // спектральный лазер
+                if (t == 1) sound(p, SoundEvents.BLOCK_BEACON_ACTIVATE, 1.8f);
+                if (t == 8) c.fx = fx(p, FxEntity.BEAM, p.getEyePos(), -1, 20);
+                if (c.fx != null) follow(p, c.fx, 24);
+                if (t >= 8 && t % 4 == 0) ray(p, 24, 0.8, 6);
+                if (t >= 28) end(p);
+            }
+            case FxEntity.COPPER -> { // шаровая молния
+                if (t < 80) hold(p, c, c.start);
+                if (t % 10 == 1 && t < 46) sound(p, SoundEvents.BLOCK_BEACON_POWER_SELECT, 0.5f + t / 40f);
+                if (t == 52) {
+                    Vec3d look = Vec3d.fromPolar(c.pitch, c.yaw);
+                    FxEntity orb = fx(p, FxEntity.ORB, p.getEyePos().add(look.multiply(2.5)).add(0, -0.5, 0), -1, 60);
+                    orb.velocity = look.multiply(0.55);
+                    c.target = null;
+                    c.start = p.getPos();
+                    CASTS.get(p.getUuid()).fx = orb;
+                    sound(p, SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER, 1.4f);
+                }
+                if (t > 52 && c.fx != null && t % 4 == 0) {
+                    for (LivingEntity e : targets(p, new Box(c.fx.getPos(), c.fx.getPos()).expand(1.8))) {
+                        hit(p, e, 14 * power);
+                        fx(p, FxEntity.BOLT, e.getPos(), -1, 8);
+                    }
+                }
+                if (t >= 112) end(p);
+            }
+            case FxEntity.AMETHYST -> { // 7 лучей, потом 10 секунд большой луч
+                if (t <= 100) hold(p, c, c.start);
+                if (t == 25 || t == 45 || t == 65) sound(p, SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, 0.5f + t / 60f);
+                if (t == 101) {
+                    say(p, "Держи ЛКМ: большой луч, 10 секунд");
+                    c.fx = null;
+                }
+                if (t > 100 && c.fx != null) {
+                    follow(p, c.fx, 32);
+                    if (t % 5 == 0) ray(p, 32, 1.5, 7);
+                    if (c.fx.isRemoved()) c.fx = null;
+                }
+                if (t >= 300) end(p);
+            }
+            case FxEntity.GOLD -> { // трон из золота и кулак с неба
+                if (c.target.world != w) { end(p); return; }
+                Vec3d d = c.target.getPos().subtract(c.start);
+                float yaw = (float) Math.toDegrees(Math.atan2(d.z, d.x)) - 90;
+                double height = t < 60 ? t / 10.0 : t < 195 ? 6 : Math.max(0, 6 - (t - 195) / 4.0);
+                move(p, c.start.add(0, height, 0), yaw);
+                if (t % 12 == 0 && t < 60) sound(p, SoundEvents.BLOCK_ANVIL_LAND, 0.6f);
+                if (t == 100) sound(p, SoundEvents.BLOCK_BEACON_ACTIVATE, 0.6f);
+                if (t == 170) {
+                    Vec3d at = c.target.getPos();
+                    for (LivingEntity e : targets(p, new Box(at, at).expand(4.5))) hit(p, e, 110);
+                    particles(w, ParticleTypes.EXPLOSION_EMITTER, at, 2, 1);
+                    particles(w, new ItemStackParticleEffect(ParticleTypes.ITEM, new ItemStack(Items.GOLD_INGOT)),
+                            at.add(0, 1, 0), 150, 1.8);
+                    sound(p, SoundEvents.ENTITY_GENERIC_EXPLODE, 0.6f);
+                }
+                if (t >= 220) end(p);
+            }
+        }
+    }
+
+    /** ЛКМ во время 10 секунд аметистовой ульты. */
+    public static boolean bigBeam(ServerPlayerEntity p) {
+        Cast c = CASTS.get(p.getUuid());
+        if (c == null || c.kind != FxEntity.AMETHYST || c.t <= 100) return false;
+        if (c.fx == null) c.fx = fx(p, FxEntity.BIG_BEAM, p.getEyePos(), -1, 8);
+        else c.fx.life = 8;
+        return true;
+    }
+
+    private static void dash(ServerPlayerEntity p) {
+        ServerWorld w = p.getWorld();
+        Vec3d from = p.getPos(), dir = Vec3d.fromPolar(0, p.getYaw()), to = from;
+        for (int i = 1; i <= 20; i++) {
+            Vec3d next = from.add(dir.multiply(i * 0.5));
+            if (!w.isSpaceEmpty(p, p.getBoundingBox().offset(next.subtract(from)))) break;
+            to = next;
+        }
+        int struck = 0;
+        for (LivingEntity e : targets(p, new Box(from, to).expand(2.5))) {
+            if (struck++ == 3) break;
+            fx(p, FxEntity.BOLT, e.getPos(), -1, 12);
+            hit(p, e, 12 * boost(p));
+        }
+        for (double k = 0; k <= 1; k += 0.05)
+            particles(w, ParticleTypes.ELECTRIC_SPARK, from.add(to.subtract(from).multiply(k)).add(0, 1, 0), 8, 0.3);
+        for (int i = struck; i < 3; i++) fx(p, FxEntity.BOLT, from.add(to.subtract(from).multiply((i + 1) / 4.0)), -1, 12);
+        move(p, to, p.getYaw());
+        sound(p, SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER, 1.6f);
+    }
+
+    private static void follow(ServerPlayerEntity p, FxEntity fx, double range) {
+        Vec3d eye = p.getEyePos();
+        fx.setPosition(eye.x, eye.y - 0.35, eye.z);
+        fx.aim(p.getYaw(), p.getPitch(), (float) range);
+    }
+    private static void ray(ServerPlayerEntity p, double range, double width, float damage) {
+        Vec3d from = p.getEyePos(), to = from.add(p.getRotationVector().multiply(range));
+        for (LivingEntity e : targets(p, new Box(from, to).expand(width)))
+            if (e.getBoundingBox().expand(width).raycast(from, to).isPresent()) hit(p, e, damage);
+    }
+    private static LivingEntity aimed(ServerPlayerEntity p) {
+        Vec3d eye = p.getEyePos(), look = p.getRotationVector();
+        LivingEntity best = null;
+        double score = 0.96;
+        for (LivingEntity e : targets(p, p.getBoundingBox().expand(32))) {
+            double dot = e.getBoundingBox().getCenter().subtract(eye).normalize().dotProduct(look);
+            if (dot > score && p.canSee(e)) { score = dot; best = e; }
+        }
+        return best;
+    }
+    private static List<LivingEntity> targets(PlayerEntity p, Box box) {
+        return p.world.getEntitiesByClass(LivingEntity.class, box, e -> e != p && e.isAlive() && !(e instanceof FxEntity));
+    }
+    private static FxEntity fx(ServerPlayerEntity p, int kind, Vec3d at, int target, int life) {
+        FxEntity e = Discman.FX.create(p.world);
+        e.set(kind, p.getId(), target, life);
+        e.refreshPositionAndAngles(at.x, at.y, at.z, 0, 0);
+        p.world.spawnEntity(e);
+        return e;
+    }
+    private static void hold(ServerPlayerEntity p, Cast c, Vec3d at) { move(p, at, c.yaw); }
+    private static void move(ServerPlayerEntity p, Vec3d at, float yaw) {
+        p.networkHandler.requestTeleport(at.x, at.y, at.z, yaw, 0);
+        p.fallDistance = 0;
+    }
+    private static void end(ServerPlayerEntity p) {
+        Cast c = CASTS.remove(p.getUuid());
+        if (c == null) return;
+        if (c.fx != null) c.fx.discard();
+        if (c.kind == FxEntity.GOLD && p.isAlive()) move(p, c.start, p.getYaw());
+        p.fallDistance = 0;
+    }
+    private static void hit(ServerPlayerEntity p, LivingEntity e, float damage) {
+        e.timeUntilRegen = 0;
+        e.damage(DamageSource.player(p), damage);
+    }
+    private static void say(ServerPlayerEntity p, String text) { p.sendMessage(new LiteralText(text), true); }
+    private static void sound(ServerPlayerEntity p, SoundEvent s, float pitch) {
+        p.world.playSound(null, p.getX(), p.getY(), p.getZ(), s, p.getSoundCategory(), 1.6f, pitch);
+    }
+    private static void particles(ServerWorld w, ParticleEffect fx, Vec3d at, int n, double spread) {
+        w.spawnParticles(fx, at.x, at.y, at.z, n, spread, spread, spread, 0.05);
+    }
+}

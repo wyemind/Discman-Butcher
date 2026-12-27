@@ -16,6 +16,13 @@ import net.minecraft.util.Hand;
 import org.lwjgl.glfw.GLFW;
 
 public class DiscmanClient implements ClientModInitializer {
+    private static void send(int key) {
+        if (net.minecraft.client.MinecraftClient.getInstance().player == null) return;
+        var buf = PacketByteBufs.create();
+        buf.writeInt(key);
+        ClientPlayNetworking.send(discman.Skills.KEY, buf);
+    }
+
     @Override
     public void onInitializeClient() {
         Discman.CONTROL = DiscPlayer::control;
@@ -30,6 +37,20 @@ public class DiscmanClient implements ClientModInitializer {
             int length = type == Discman.START ? buf.readInt() : 0;
             byte[] data = type == Discman.DATA ? buf.readByteArray(Discman.CHUNK) : new byte[0];
             client.execute(() -> DiscPlayer.receive(type, from, length, data));
+        });
+        net.fabricmc.fabric.api.client.rendereregistry.v1.EntityRendererRegistry.INSTANCE.register(Discman.FX, FxRenderer::new);
+        ClientPlayNetworking.registerGlobalReceiver(discman.Skills.CINE, (client, handler, buf, sender) -> {
+            int kind = buf.readInt(), subject = buf.readInt(), target = buf.readInt(), ticks = buf.readInt();
+            client.execute(() -> CineCamera.start(kind, subject, target, ticks));
+        });
+        KeyBinding skill = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.discman.skill",
+                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_Y, "category.discman"));
+        KeyBinding ult = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.discman.ult",
+                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_U, "category.discman"));
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            CineCamera.tick(client);
+            while (skill.wasPressed()) send(1);
+            while (ult.wasPressed()) send(2);
         });
         KeyBinding next = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.discman.track",
                 InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_M, "category.discman"));

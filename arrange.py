@@ -13,11 +13,11 @@ R = "src/main/resources/"
 A = R + "assets/discman/"
 put(R + "fabric.mod.json", open("fabric.mod.json", "rb").read())
 put(R + "discman.mixins.json", json.dumps({"required": True, "package": "discman.mixin", "compatibilityLevel": "JAVA_17",
-    "client": ["SawPoseMixin", "FirstPersonSawMixin"], "injectors": {"defaultRequire": 1}}))
+    "client": ["SawPoseMixin", "FirstPersonSawMixin", "CineCameraMixin", "HideMixin"], "injectors": {"defaultRequire": 1}}))
 NAMES = {"amethyst": "Аметистовый", "diamond": "Алмазный", "copper": "Медный", "gold": "Золотой",
          "netherite": "Незеритовый", "lapis": "Лазуритовый", "emerald": "Изумрудный"}
 lang = {"item.discman.discman_butcher": "Discman Butcher", "key.discman.track": "Discman: следующая песня",
-        "category.discman": "Discman"}
+        "category.discman": "Discman", "key.discman.skill": "Discman: приём", "key.discman.ult": "Discman: ульта"}
 lang.update({f"item.discman.disc_{k}": v + " диск" for k, v in NAMES.items()})
 put(A + "lang/ru_ru.json", json.dumps(lang, ensure_ascii=False))
 
@@ -40,8 +40,8 @@ def recipe(name, pattern, key):
 def mc(n):
     return {"item": "minecraft:" + n}
 
-recipe("discman_butcher", [" DI", "NBI", "SI "], {"D": mc("diamond"), "I": mc("iron_ingot"),
-    "N": [mc("jukebox"), mc("note_block")], "B": mc("blaze_rod"), "S": mc("stick")})
+recipe("discman_butcher", [" QI", "NBI", "SI "], {"Q": mc("quartz"), "I": mc("iron_ingot"),
+    "N": mc("note_block"), "B": mc("blaze_rod"), "S": mc("stick")})
 
 CENTER = {"amethyst": ("amethyst_shard", (164, 92, 232)), "diamond": ("diamond", (69, 230, 224)),
     "copper": ("copper_ingot", (224, 122, 74)), "gold": ("gold_ingot", (255, 210, 60)),

@@ -269,6 +269,14 @@ public final class DiscPlayer {
         boolean heard = REMOTE.values().stream().anyMatch(p -> p.volume > 0);
         if (current != null || heard) c.getMusicTracker().stop(); // музыка игры уступает пиле
 
+        // диск в пиле поменяли: сразу переключаемся на его песни
+        if (current != null && c.player.getMainHandStack().isOf(Discman.ITEM)) {
+            int now = Discman.inserted(c.player.getMainHandStack());
+            if (now != disc) {
+                if (now < 0) stop();
+                else { disc = now; track = 0; play(); }
+            }
+        }
         Playback p = current;
         if (p == null) return;
         p.paused = c.isPaused();

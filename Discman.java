@@ -3,6 +3,11 @@ package discman;
 import java.util.*;
 import java.util.function.Consumer;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
+import net.fabricmc.fabric.api.object.builder.v1.entity.FabricEntityTypeBuilder;
+import net.minecraft.entity.EntityDimensions;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.SpawnGroup;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.screenhandler.v1.ScreenHandlerRegistry;
@@ -64,11 +69,17 @@ public class Discman implements ModInitializer {
         return discIndex(ItemStack.fromNbt(saw.getSubNbt("Disc")).getItem());
     }
 
+    public static final EntityType<FxEntity> FX = Registry.register(Registry.ENTITY_TYPE, new Identifier("discman", "fx"),
+            FabricEntityTypeBuilder.create(SpawnGroup.MISC, FxEntity::new)
+                    .dimensions(EntityDimensions.fixed(0.5f, 0.5f)).trackRangeBlocks(128).trackedUpdateRate(1).build());
+
     private static final Map<UUID, Set<UUID>> LISTENERS = new HashMap<>();
     private static final Map<UUID, Integer> SENT = new HashMap<>();
 
     @Override
     public void onInitialize() {
+        FabricDefaultAttributeRegistry.register(FX, FxEntity.attributes());
+        Skills.register();
         for (int i = 0; i < DISCS.length; i++) {
             DISC_ITEMS[i] = new Item(new Item.Settings().group(ItemGroup.MISC).maxCount(1));
             Registry.register(Registry.ITEM, new Identifier("discman", "disc_" + DISCS[i]), DISC_ITEMS[i]);
@@ -124,13 +135,13 @@ public class Discman implements ModInitializer {
 
     private static void saw(ServerPlayerEntity p) {
         if (!p.getMainHandStack().isOf(ITEM) || p.isSpectator()) return;
+        if (Skills.bigBeam(p)) return;
         Vec3d eye = p.getEyePos(), look = p.getRotationVector();
         for (LivingEntity e : p.getWorld().getEntitiesByClass(LivingEntity.class, p.getBoundingBox().expand(4),
-                x -> x != p && x.isAlive())) {
+                x -> x != p && x.isAlive() && !(x instanceof FxEntity))) {
             Vec3d to = e.getBoundingBox().getCenter().subtract(eye);
             if (to.length() > 4 || to.normalize().dotProduct(look) < 0.6 || !p.canSee(e)) continue;
-            if (e.damage(DamageSource.player(p), 6))
-                p.getWorld().spawnParticles(ParticleTypes.CRIT, e.getX(), e.getBodyY(0.5), e.getZ(), 8, 0.3, 0.3, 0.3, 0.1);
+            if (e.damage(DamageSource.player(p), 6 * Skills.boost(p))) Skills.sawEffect(p, e);
         }
         p.world.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BLOCK_GRINDSTONE_USE,
                 p.getSoundCategory(), 0.7f, 1.6f);

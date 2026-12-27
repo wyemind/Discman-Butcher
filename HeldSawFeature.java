@@ -24,11 +24,22 @@ public class HeldSawFeature extends FeatureRenderer<AbstractClientPlayerEntity, 
         if (p.isInvisible() || !p.getMainHandStack().isOf(Discman.ITEM)) return;
         m.push();
         getContextModel().body.rotate(m);
+        int shot = CineCamera.shotOf(p);
+        if (shot == discman.FxEntity.COPPER && CineCamera.time() < 50 || shot == discman.FxEntity.AMETHYST) {
+            boolean high = shot == discman.FxEntity.COPPER; // меч вверх над головой или перед лицом
+            m.translate(0, high ? -0.75 : -0.15, high ? -0.35 : -0.5);
+            m.multiply(Vec3f.POSITIVE_Z.getDegreesQuaternion(-90));
+            m.scale(1.3f, 1.3f, 1.3f);
+            MinecraftClient.getInstance().getItemRenderer().renderItem(p, p.getMainHandStack(),
+                    ModelTransformation.Mode.NONE, false, m, v, p.world, light, OverlayTexture.DEFAULT_UV, p.getId());
+            m.pop();
+            return;
+        }
         float s = (float) Math.sin(p.getHandSwingProgress(tickDelta) * Math.PI);
         m.translate(-0.22 + s * 0.1, 0.62 - s * 0.28, -0.52 - s * 0.22);
         m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(90));
         m.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(180));
-        m.scale(1.25f, 1.25f, 1.25f);
+        m.scale(1.45f, 1.45f, 1.45f);
         MinecraftClient.getInstance().getItemRenderer().renderItem(p, p.getMainHandStack(),
                 ModelTransformation.Mode.NONE, false, m, v, p.world, light, OverlayTexture.DEFAULT_UV, p.getId());
         m.pop();
