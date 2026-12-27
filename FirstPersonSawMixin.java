@@ -1,0 +1,56 @@
+package discman.mixin;
+
+import discman.Discman;
+import discman.client.DiscPlayer;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.client.render.OverlayTexture;
+import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.item.HeldItemRenderer;
+import net.minecraft.client.render.model.json.ModelTransformation;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.Hand;
+import net.minecraft.util.Util;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3f;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** Свой вид от первого лица: пила снизу справа, клинком вперёд. */
+@Mixin(HeldItemRenderer.class)
+public class FirstPersonSawMixin {
+    @Unique private float discman$attack;
+    @Unique private long discman$last;
+
+    @Inject(method = "renderFirstPersonItem", at = @At("HEAD"), cancellable = true)
+    private void discman$saw(AbstractClientPlayerEntity p, float tickDelta, float pitch, Hand hand, float swing,
+                             ItemStack item, float equip, MatrixStack m, VertexConsumerProvider v, int light,
+                             CallbackInfo ci) {
+        if (hand != Hand.MAIN_HAND || !item.isOf(Discman.ITEM)) return;
+        ci.cancel();
+        long now = Util.getMeasuringTimeMs();
+        float step = Math.min(1, (now - discman$last) / 120f);
+        discman$last = now;
+        boolean cutting = MinecraftClient.getInstance().options.attackKey.isPressed();
+        discman$attack += ((cutting ? 1 : 0) - discman$attack) * step; // плавный выпад и возврат
+        float a = discman$attack, t = now / 1000f;
+        float change = MathHelper.clamp((now - DiscPlayer.changedAt) / 700f, 0, 1);
+        float tilt = MathHelper.sin(change * (float) Math.PI); // наклон при смене песни
+
+        m.push();
+        m.translate(0.46 - 0.2 * a - 0.08 * tilt + MathHelper.sin(t * 90) * 0.008 * a,
+                -0.40 - equip * 0.6 + 0.04 * a + MathHelper.sin(t * 77) * 0.008 * a,
+                -0.82 - 0.2 * a);
+        m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(101 + 8 * a));
+        m.multiply(Vec3f.POSITIVE_Z.getDegreesQuaternion(7 - 4 * a + MathHelper.sin(t * 9) * 10 * a));
+        m.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(-10 * a - 45 * tilt)); // поворот диском к себе
+        m.scale(0.68f, 0.68f, 0.68f);
+        MinecraftClient.getInstance().getItemRenderer().renderItem(p, item, ModelTransformation.Mode.NONE, false,
+                m, v, p.world, light, OverlayTexture.DEFAULT_UV, p.getId());
+        m.pop();
+    }
+}

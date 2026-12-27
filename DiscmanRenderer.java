@@ -1,5 +1,6 @@
 package discman.client;
 
+import discman.Discman;
 import net.fabricmc.fabric.api.client.rendering.v1.BuiltinItemRendererRegistry;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.RenderLayer;
@@ -57,16 +58,38 @@ public final class DiscmanRenderer implements BuiltinItemRendererRegistry.Dynami
         box(0.11f, 0, 0, 0.24f, 0.22f, 0.085f, BODY, false);
         box(0.11f, 0, 0, 0.19f, 0.26f, 0.065f, PLATE, false);
         box(0.09f, 0.145f, 0, 0.13f, 0.03f, 0.05f, STEEL, false);
+        for (int i = 0; i < 4; i++) { // болты по углам и решётка выхлопа
+            float bx = i < 2 ? 0.01f : 0.21f, by = i % 2 == 0 ? 0.09f : -0.09f;
+            box(bx, by, 0, 0.018f, 0.018f, 0.10f, STEEL, false);
+            box(0.225f + i * 0.016f, -0.04f, 0, 0.008f, 0.07f, 0.092f, GRIP, false);
+        }
+        for (int i = 0; i < 9; i++) { // кабели от корпуса к рукояти
+            float k = i / 8f;
+            box(-0.02f - k * 0.27f, 0.11f - k * 0.11f + MathHelper.sin(k * 3.14f) * 0.045f, 0.035f,
+                    0.04f, 0.016f, 0.016f, i % 2 == 0 ? BODY : ROSE, false);
+        }
+        int disc = Discman.inserted(stack);
+        float change = MathHelper.clamp((Util.getMeasuringTimeMs() - DiscPlayer.changedAt) / 700f, 0, 1);
+        float eject = MathHelper.sin(change * (float) Math.PI);
         for (int s : new int[]{-1, 1}) {
             float z = s * 0.048f;
-            for (int i = 0; i < 4; i++) spin(0.10f, 0.0f, z, i * 45, 0.185f, 0.077f, 0.006f, neon); // светящееся кольцо
-            float angle = playing ? time * 260 : 0;
-            for (int i = 0; i < 6; i++) // диск с радужными секторами
-                spin(0.10f, 0, z + s * 0.006f, angle + i * 30, 0.16f, 0.043f, 0.004f, hsv(i / 6f + 0.55f, 0.3f, 0.95f));
-            box(0.10f, 0, z + s * 0.012f, 0.045f, 0.045f, 0.006f, BODY, true);
-            box(0.10f, 0, z + s * 0.016f, 0.018f, 0.018f, 0.004f, STEEL, true);
+            for (int i = 0; i < 8; i++) spin(0.10f, 0.0f, z, i * 22.5f, 0.19f, 0.038f, 0.006f, neon); // светящееся кольцо
             box(0.205f, 0.02f, z, 0.025f, 0.075f, 0.006f, neon, true);   // индикатор
             box(0.19f, -0.075f, z, 0.022f, 0.022f, 0.008f, 0xFF2030, true);
+            for (int i = 0; i < 8; i++) spin(0.10f, 0, z + s * 0.003f, i * 22.5f, 0.17f, 0.034f, 0.004f, 0x0B0A0F); // лоток
+            if (disc < 0) continue;
+            float dz = z + s * (0.008f + eject * 0.09f);
+            float angle = (playing ? time * 260 : 0) + change * 1080;
+            int color = Discman.COLORS[disc];
+            for (int i = 0; i < 12; i++) { // круглый диск с переливом его цвета
+                float shine = 0.75f + 0.25f * MathHelper.sin(i * 1.05f);
+                int shade = (int) ((color >> 16 & 255) * shine) << 16 | (int) ((color >> 8 & 255) * shine) << 8
+                        | (int) ((color & 255) * shine);
+                spin(0.10f, 0, dz + s * i * 0.00012f, angle + i * 15, 0.158f, 0.021f, 0.004f, shade);
+            }
+            spin(0.10f, 0, dz + s * 0.004f, angle + 30, 0.13f, 0.008f, 0.002f, 0xFFFFFF);
+            box(0.10f, 0, dz + s * 0.006f, 0.045f, 0.045f, 0.006f, BODY, true);
+            box(0.10f, 0, dz + s * 0.01f, 0.018f, 0.018f, 0.004f, STEEL, true);
         }
         // клинок
         box(0.55f, -0.005f, 0, 0.64f, 0.115f, 0.045f, BODY, false);
@@ -78,6 +101,12 @@ public final class DiscmanRenderer implements BuiltinItemRendererRegistry.Dynami
             box(0.835f, -0.005f, s * 0.031f, 0.05f, 0.05f, 0.008f, ROSE, false);
             box(0.835f, -0.005f, s * 0.037f, 0.026f, 0.026f, 0.008f, ROSE_LIGHT, false);
         }
+        for (int i = 0; i < 9; i++) { // заклёпки и боковые рёбра клинка
+            box(0.29f + i * 0.068f, 0.034f, 0, 0.012f, 0.012f, 0.064f, STEEL, false);
+            box(0.32f + i * 0.068f, -0.036f, 0, 0.040f, 0.008f, 0.060f, STEEL, false);
+        }
+        float links = (Util.getMeasuringTimeMs() % 100000L) / 1000f * (cutting ? 0.9f : playing ? 0.3f : 0.08f) % 0.04f;
+        for (int i = 0; i < 16; i++) box(0.25f + i * 0.04f + links, -0.062f, 0, 0.026f, 0.020f, 0.058f, PLATE, false);
         // радужная трубка по хребту
         for (int i = 0; i < 20; i++)
             box(0.265f + i * 0.029f, 0.078f, 0, 0.030f, 0.034f, 0.034f, hsv(i / 24f - time * 0.35f, 0.9f, 1f), true);

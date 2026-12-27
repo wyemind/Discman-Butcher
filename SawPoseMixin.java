@@ -24,5 +24,12 @@ public class SawPoseMixin {
         leftArm.pitch = -0.95f;
         leftArm.yaw = 0.65f;
         rightArm.roll = leftArm.roll = 0;
+        if (e.handSwingProgress > 0) { // выпад пилой и рывок из стороны в сторону
+            float s = (float) Math.sin(e.handSwingProgress * Math.PI);
+            rightArm.pitch -= s * 0.8f;
+            leftArm.pitch -= s * 0.6f;
+            rightArm.yaw -= s * 0.25f;
+            leftArm.yaw -= s * 0.25f;
+        }
     }
 }

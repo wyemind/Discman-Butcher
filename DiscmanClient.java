@@ -7,29 +7,40 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.BuiltinItemRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
+import net.fabricmc.fabric.api.client.screenhandler.v1.ScreenRegistry;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.render.entity.PlayerEntityRenderer;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.util.Hand;
 import org.lwjgl.glfw.GLFW;
 
 public class DiscmanClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
-        DiscPlayer.setup();
         Discman.CONTROL = DiscPlayer::control;
+        ScreenRegistry.register(Discman.HANDLER, DiscScreen::new);
         BuiltinItemRendererRegistry.INSTANCE.register(Discman.ITEM, new DiscmanRenderer());
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
             if (renderer instanceof PlayerEntityRenderer player) helper.register(new HeldSawFeature(player));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(Discman.AUDIO_DOWN, (client, handler, buf, sender) -> {
+            int type = buf.readByte();
+            java.util.UUID from = buf.readUuid();
+            int length = type == Discman.START ? buf.readInt() : 0;
+            byte[] data = type == Discman.DATA ? buf.readByteArray(Discman.CHUNK) : new byte[0];
+            client.execute(() -> DiscPlayer.receive(type, from, length, data));
         });
         KeyBinding next = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.discman.track",
                 InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_M, "category.discman"));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             DiscPlayer.tick(client);
             boolean holding = client.player != null && client.player.getMainHandStack().isOf(Discman.ITEM);
-            while (next.wasPressed()) if (holding) DiscPlayer.nextTrack();
-            if (holding && client.currentScreen == null && client.options.attackKey.isPressed()
-                    && client.player.age % 5 == 0) ClientPlayNetworking.send(Discman.SAW, PacketByteBufs.create());
+            while (next.wasPressed()) if (holding && DiscPlayer.playing()) DiscPlayer.nextTrack();
+            if (holding && client.currentScreen == null && client.options.attackKey.isPressed()) {
+                if (client.player.age % 5 == 0) ClientPlayNetworking.send(Discman.SAW, PacketByteBufs.create());
+                if (client.player.age % 8 == 0) client.player.swingHand(Hand.MAIN_HAND); // удар видят и другие
+            }
         });
     }
 }
