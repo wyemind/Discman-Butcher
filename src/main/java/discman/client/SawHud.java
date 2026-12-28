@@ -151,7 +151,7 @@ public final class SawHud extends DrawableHelper {
         int sweep = Math.floorMod((int) (now / 8L), 9);
         for (int i = 0; i < 9; i++) {
             int sx = x + i * 18;
-            int tint = 0xA0000000 | GRAFFITI[(i + (int) (now / 350L)) % GRAFFITI.length];
+            int tint = 0xA0000000 | (GRAFFITI[(i + (int) (now / 350L)) % GRAFFITI.length] & 0x00FFFFFF);
             fill(matrices, sx, y, sx + 18, y + 18, 0x26090B14);
             fill(matrices, sx, y, sx + 18, y + 1, tint);
             fill(matrices, sx, y + 17, sx + 18, y + 18, tint);
