@@ -42,7 +42,7 @@ public final class SawHud extends DrawableHelper {
         long now = Util.getMeasuringTimeMs();
         boolean cutting = client.options.attackKey.isPressed();
         float beat = Math.max(DiscPlayer.pulse, cutting ? 0.35f : 0.0f);
-        int maxBarWidth = Math.max(8, width / 6);
+        int maxBarWidth = Math.max(1, width / 6);
         int bars = Math.min(24, Math.max(12, height / 28));
         int startY = height / 2 - (bars * 5) / 2;
 
@@ -50,7 +50,7 @@ public final class SawHud extends DrawableHelper {
         for (int i = 0; i < bars; i++) {
             float wave = (float) (0.5 + 0.5 * Math.sin(now * 0.009 + i * 0.82));
             float energy = Math.min(1.0f, 0.14f + beat * 0.58f + wave * (cutting ? 0.25f : 0.10f));
-            int barWidth = Math.max(3, Math.round(maxBarWidth * energy));
+            int barWidth = Math.min(maxBarWidth, Math.max(1, Math.round(maxBarWidth * energy)));
             int y = startY + i * 5;
             int color = 0x78000000 | rainbow((i / (float) bars + now * 0.000035f) % 1.0f);
             fill(matrices, 5, y, 5 + barWidth, y + 2, color);
