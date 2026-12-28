@@ -33,6 +33,8 @@ public final class PhaseCamera {
         }
     }
 
+    public static boolean isActive() { return active; }
+
     private static void restore(MinecraftClient client) {
         if (!active) return;
         active = false;
