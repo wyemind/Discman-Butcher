@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Entity.class)
 public class PowderSnowMixin {
@@ -18,5 +19,15 @@ public class PowderSnowMixin {
     private void discman$snow(BlockState state, Vec3d multiplier, CallbackInfo ci) {
         if ((Object) this instanceof PlayerEntity p && state.isOf(Blocks.POWDER_SNOW) && Skills.disc(p) == Skills2.DIAMOND)
             ci.cancel();
+    }
+
+    /** During the netherite Y move, mobs and players do not physically block the caster. */
+    @Inject(method = "collidesWith", at = @At("HEAD"), cancellable = true)
+    private void discman$phaseThrough(Entity other, CallbackInfoReturnable<Boolean> cir) {
+        Entity self = (Entity) (Object) this;
+        if ((self instanceof PlayerEntity caster && Skills.isPhasing(caster))
+                || (other instanceof PlayerEntity caster && Skills.isPhasing(caster))) {
+            cir.setReturnValue(false);
+        }
     }
 }
