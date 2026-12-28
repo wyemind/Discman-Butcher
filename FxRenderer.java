@@ -68,6 +68,17 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
         } else {
             p.rays(new Vec3d(0, 30, 0), 18, 34, 1.8, 0xFFD860, t);
             p.sparks(Vec3d.ZERO, 6, 9, 110, t, 0xFFE870);
+            // Gold ult: a royal sigil, floating crown-spires and rotating bullion glyphs.
+            p.ring(new Vec3d(0, 0.18, 0), 8.2, 0.12, 0, t * 0.018, 0xFFE15A, 185);
+            p.ring(new Vec3d(0, 0.22, 0), 6.8, 0.055, 0, -t * 0.026, 0xFFF2A0, 150);
+            for (int i = 0; i < 12; i++) {
+                double a = i * Math.PI / 6 + t * 0.012;
+                double radius = 5.2 + 0.3 * Math.sin(t * 0.08 + i);
+                Vec3d base = new Vec3d(Math.cos(a) * radius, 0.25, Math.sin(a) * radius);
+                Vec3d tip = base.add(Math.cos(a) * 0.35, 1.0 + (i % 3) * 0.35, Math.sin(a) * 0.35);
+                p.crystal(base, tip, 0.22, i % 2 == 0 ? 0xFFD23C : 0xFFF0A0, 230);
+                p.ball(tip, 0.12, 0.12, 0.12, 0xFFFFFF, 225, true);
+            }
         }
         Random r = new Random(e.getId());
         for (int i = 0; i < 26; i++) {
