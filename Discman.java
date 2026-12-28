@@ -73,10 +73,6 @@ public class Discman implements ModInitializer {
             FabricEntityTypeBuilder.create(SpawnGroup.MISC, FxEntity::new)
                     .dimensions(EntityDimensions.fixed(0.5f, 0.5f)).trackRangeBlocks(128).trackedUpdateRate(1).build());
 
-    public static final EntityType<UltimateEntity> ULTIMATE = Registry.register(Registry.ENTITY_TYPE,
-            new Identifier("discman", "ultimate"), FabricEntityTypeBuilder.create(SpawnGroup.MISC, UltimateEntity::new)
-                    .dimensions(EntityDimensions.fixed(0.5f, 0.5f)).trackRangeBlocks(128).trackedUpdateRate(1).build());
-
     public static final EntityType<GolemEntity> GOLEM = Registry.register(Registry.ENTITY_TYPE,
             new Identifier("discman", "golem"), FabricEntityTypeBuilder.create(SpawnGroup.MISC, GolemEntity::new)
                     .dimensions(EntityDimensions.fixed(2.0f, 2.8f)).build());
@@ -89,7 +85,6 @@ public class Discman implements ModInitializer {
         software.bernie.geckolib3.GeckoLib.initialize();
         FabricDefaultAttributeRegistry.register(FX, FxEntity.attributes());
         FabricDefaultAttributeRegistry.register(GOLEM, GolemEntity.attributes());
-        FabricDefaultAttributeRegistry.register(ULTIMATE, FxEntity.attributes());
         Skills.register();
         for (int i = 0; i < DISCS.length; i++) {
             DISC_ITEMS[i] = new Item(new Item.Settings().group(ItemGroup.MISC).maxCount(1));

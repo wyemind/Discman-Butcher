@@ -35,7 +35,7 @@ public class HeldSawFeature extends FeatureRenderer<AbstractClientPlayerEntity, 
         m.push();
         getContextModel().body.rotate(m);
         int shot = CineCamera.shotOf(p);
-        if (p.getVehicle() instanceof discman.GolemEntity) { m.pop(); return; }
+        if (shot == discman.FxEntity.DIAMOND_STAGE || p.getVehicle() instanceof discman.GolemEntity) { m.pop(); return; }
         if (shot == discman.FxEntity.COPPER && CineCamera.time() < 50 || shot == discman.FxEntity.AMETHYST) {
             boolean high = shot == discman.FxEntity.COPPER; // меч вверх над головой или перед лицом
             m.translate(0, high ? -0.75 : -0.15, high ? -0.35 : -0.5);

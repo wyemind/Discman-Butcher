@@ -94,13 +94,20 @@ public final class Skills2 {
             if (Skills.ready(p, "golem", 2400)) Skills.start(p, FxEntity.EMERALD_STAGE, null, 130);
             return true;
         }
+        if (disc == LAPIS || disc == DIAMOND || disc == NETHERITE) {
+            LivingEntity t = Skills.aimed(p);
+            if (t == null) Skills.say(p, "Наведи прицел на врага");
+            else if (Skills.ready(p, "ult" + disc, 1200)) Skills.start(p, disc == LAPIS ? FxEntity.LAPIS_STAGE
+                    : disc == DIAMOND ? FxEntity.DIAMOND_STAGE : FxEntity.NETHER_STAGE, t, disc == LAPIS ? 190 : disc == NETHERITE ? SolarDive.END : 230);
+            return true;
+        }
         return false;
     }
 
     static void tick(ServerPlayerEntity p, Skills.Cast c) {
         int t = c.t;
         ServerWorld w = p.getWorld();
-        Vec3d look = Vec3d.fromPolar(0, c.yaw);
+        Vec3d look = Vec3d.fromPolar(0, c.yaw), side = new Vec3d(-look.z, 0, look.x);
         switch (c.kind) {
             case FxEntity.SLASH -> { // три водяных разреза
                 if (t == 1 || t == 9 || t == 17) {
@@ -151,7 +158,18 @@ public final class Skills2 {
                 effect(p, StatusEffects.INVISIBILITY, 5, 0);
                 effect(p, StatusEffects.RESISTANCE, 5, 4);
                 effect(p, StatusEffects.SPEED, 5, 2);
-                if (t % 6 == 0) Skills.fx(p, FxEntity.PUDDLE, p.getPos(), -1, 100).damage = 5;
+                Vec3d now = p.getPos();
+                if (c.trailEnd != null) {
+                    Vec3d segment = now.subtract(c.trailEnd);
+                    double distance = segment.length();
+                    if (distance > 0.12 && distance < 8) {
+                        FxEntity trail = Skills.fx(p, FxEntity.MAGMA_TRAIL, c.trailEnd, -1, 160);
+                        trail.aim((float) Math.toDegrees(Math.atan2(segment.z, segment.x)) - 90,
+                                (float) -Math.toDegrees(Math.asin(segment.y / distance)), (float) distance);
+                        c.trailEnd = now;
+                    } else if (distance >= 8) c.trailEnd = now;
+                } else c.trailEnd = now;
+                if (t % 4 == 0) Skills.fx(p, FxEntity.PUDDLE, now, -1, 160).damage = 5;
                 Skills.particles(w, ParticleTypes.LAVA, p.getPos(), 1, 0.3);
                 if (t >= 160) Skills.end(p);
             }
@@ -195,7 +213,73 @@ public final class Skills2 {
                     Skills.say(p, "ЛКМ: подбросить, G: прыжок с волной");
                 }
             }
+            case FxEntity.LAPIS_STAGE -> { // палуба, акулы и шторм
+                Vec3d deck = c.start.add(0, 8, 0), foe = deck.add(look.multiply(5)), sea = c.start.add(look.multiply(13)).add(0, 3, 0);
+                Skills.move(p, deck, c.yaw);
+                Vec3d to = foe;
+                if (t > 90 && t <= 130) {
+                    double k = (t - 90) / 40.0;
+                    to = foe.add(sea.subtract(foe).multiply(k)).add(0, Math.sin(k * Math.PI) * 4, 0);
+                } else if (t > 130) to = sea.add(0, Math.sin(t * 0.3) * 0.25, 0);
+                if (t < 155) hold(c, to);
+                if (t == 60) Skills.say(p, "Прыгай.");
+                if (t % 50 == 5 && t < 140) Skills.sound(p, SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER, 1f);
+                if (t == 155) {
+                    finish(p, c.target, 180);
+                    Skills.particles(w, ParticleTypes.SPLASH, sea.add(0, 1, 0), 150, 1.4);
+                    Skills.sound(p, SoundEvents.ENTITY_EVOKER_FANGS_ATTACK, 0.55f);
+                }
+                if (t >= 190) Skills.end(p);
+            }
+            case FxEntity.DIAMOND_STAGE -> { // ледяной дворец и стул
+                Vec3d far = c.start.add(look.multiply(12)), near = c.start.add(look.multiply(5));
+                float away = c.yaw + 180;
+                float face = t < 85 ? away : t < 180 ? c.yaw : away;
+                double step = t < 80 ? 0 : t < 95 ? (t - 80) / 15.0 : t < 180 ? 1 : t < 195 ? 1 - (t - 180) / 15.0 : 0;
+                Skills.move(p, c.start.add(side.multiply(1.4 * step)), face);
+                hold(c, t < 75 ? far.add(near.subtract(far).multiply(t / 75.0)) : near);
+                if (t == 85) Skills.sound(p, SoundEvents.ITEM_ARMOR_EQUIP_DIAMOND, 0.6f);
+                if (t >= 110 && t <= 175 && t % 13 == 0) Skills.sound(p, SoundEvents.BLOCK_GLASS_PLACE, 0.5f + (t - 110) / 100f);
+                if (t == 215) {
+                    finish(p, c.target, 170);
+                    Skills.particles(w, ParticleTypes.SNOWFLAKE, near.add(0, 1, 0), 250, 1.5);
+                    Skills.sound(p, SoundEvents.BLOCK_GLASS_BREAK, 0.5f);
+                }
+                if (t >= 230) Skills.end(p);
+            }
+            case FxEntity.NETHER_STAGE -> {
+                if (t < SolarDive.IMPACT) hold(c, c.foeStart);
+                if (t >= 18) Skills.move(p, SolarDive.rider(c.foeStart, c.yaw, t), c.yaw);
+                else Skills.move(p, c.start, c.yaw);
+                if (t == 18 || t == SolarDive.JUMP) Skills.sound(p, SoundEvents.ITEM_FIRECHARGE_USE, 0.55f);
+                if (t == SolarDive.IMPACT) {
+                    finish(p, c.target, 220);
+                    for (LivingEntity foe : Skills.targets(p, new Box(c.foeStart, c.foeStart).expand(7))) {
+                        if (foe != c.target && foe.squaredDistanceTo(c.foeStart) < 49
+                                && !p.isTeammate(foe)) {
+                            Skills.hit(p, foe, 45);
+                            foe.setOnFireFor(5);
+                        }
+                    }
+                    Skills.particles(w, ParticleTypes.EXPLOSION_EMITTER, c.foeStart, 6, 2.5);
+                    Skills.particles(w, ParticleTypes.FLAME, c.foeStart.add(0, 1.4, 0), 340, 2.4);
+                    w.playSound(null, c.foeStart.x, c.foeStart.y, c.foeStart.z,
+                            SoundEvents.ENTITY_GENERIC_EXPLODE, p.getSoundCategory(), 3, 0.48f);
+                }
+                if (t >= SolarDive.END) Skills.end(p);
+            }
             default -> Skills.end(p);
         }
+    }
+
+    static void finish(ServerPlayerEntity p, LivingEntity target, float damage) {
+        if (target.isAlive()) Skills.hit(p, target, Math.max(damage, (target.getHealth() + target.getAbsorptionAmount()) * 4));
+    }
+
+    private static void hold(Skills.Cast c, Vec3d at) {
+        if (!c.target.isAlive()) return;
+        c.target.setVelocity(Vec3d.ZERO);
+        c.target.fallDistance = 0;
+        c.target.requestTeleport(at.x, at.y, at.z);
     }
 }

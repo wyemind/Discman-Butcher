@@ -13,7 +13,7 @@ R = "src/main/resources/"
 A = R + "assets/discman/"
 put(R + "fabric.mod.json", open("fabric.mod.json", "rb").read())
 put(R + "discman.mixins.json", json.dumps({"required": True, "package": "discman.mixin", "compatibilityLevel": "JAVA_17",
-    "client": ["SawPoseMixin", "FirstPersonSawMixin", "CineCameraMixin", "HideMixin"], "mixins": ["PowderSnowMixin"], "injectors": {"defaultRequire": 1}}))
+    "client": ["SawPoseMixin", "FirstPersonSawMixin", "CineCameraMixin", "HideMixin"], "mixins": ["PowderSnowMixin", "MagmaCollisionMixin"], "injectors": {"defaultRequire": 1}}))
 NAMES = {"amethyst": "Аметистовый", "diamond": "Алмазный", "copper": "Медный", "gold": "Золотой",
          "netherite": "Незеритовый", "lapis": "Лазуритовый", "emerald": "Изумрудный"}
 lang = {"item.discman.discman_butcher": "Discman Butcher", "key.discman.track": "Discman: следующая песня",
@@ -73,12 +73,3 @@ for name, (item, color) in CENTER.items():
 for src, dst in (("golem.geo.json", "geo/golem.geo.json"), ("golem.animation.json", "animations/golem.animation.json"),
                  ("golem.png", "textures/entity/golem.png")):
     put(A + dst, open(src, "rb").read())
-
-# ---- модели, анимации и текстуры ульт GeckoLib ----
-for name in ("gold", "diamond", "lapis", "netherite"):
-    stem = f"ultimate_{name}"
-    for directory, suffix in (("geo", ".geo.json"), ("animations", ".animation.json"),
-                              ("textures/entity", ".png")):
-        filename = stem + suffix
-        with open(f"ultimate_assets/{filename}", "rb") as source:
-            put(A + directory + "/" + filename, source.read())
