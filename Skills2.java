@@ -218,7 +218,11 @@ public final class Skills2 {
                     double k = (t - 90) / 40.0;
                     to = foe.add(sea.subtract(foe).multiply(k)).add(0, Math.sin(k * Math.PI) * 4, 0);
                 } else if (t > 130) to = sea.add(0, Math.sin(t * 0.3) * 0.25, 0);
-                if (t < 155) hold(c, to);
+                if (t >= 150 && t <= 155) {
+                    double mouth = Math.sin((t - 150) * Math.PI / 5) * 0.62 - (t - 150) * 0.30;
+                    to = sea.add(0, mouth, 0);
+                }
+                if (t <= 155) hold(c, to);
                 if (t == 60) Skills.say(p, "Прыгай.");
                 if (t % 50 == 5 && t < 140) Skills.sound(p, SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER, 1f);
                 if (t == 155) {

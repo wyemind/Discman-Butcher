@@ -128,7 +128,7 @@ public final class CineCamera {
                 to = foe == null ? sea : lerped(foe, delta);
             } else {
                 part = 2;
-                want = sea.add(side.multiply(7.7)).add(face.multiply(2.4)).add(0, 2.8, 0);
+                want = sea.add(side.multiply(6.7)).add(face.multiply(3.35)).add(0, 2.5, 0);
                 to = sea.add(0, 0.26, 0);
             }
         } else if (shot >= FxEntity.EMERALD_STAGE) {
