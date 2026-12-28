@@ -34,6 +34,7 @@ public class Discman implements ModInitializer {
     public static final Identifier SAW = new Identifier("discman", "saw");
     public static final Identifier AUDIO_UP = new Identifier("discman", "audio_up");
     public static final Identifier AUDIO_DOWN = new Identifier("discman", "audio_down");
+    public static final Identifier SCORE = new Identifier("discman", "score");
     public static final int START = 0, DATA = 1, STOP = 2, MAX_BYTES = 10_000_000, CHUNK = 30_000;
 
     /** Клиент подставляет сюда плеер. */
@@ -78,6 +79,15 @@ public class Discman implements ModInitializer {
                     .dimensions(EntityDimensions.fixed(2.0f, 2.8f)).build());
 
     private static final Map<UUID, Set<UUID>> LISTENERS = new HashMap<>();
+    private static final Map<UUID, SawScore> SAW_SCORES = new HashMap<>();
+
+    /** Server-authoritative score and continuous target tracking for the saw HUD. */
+    private static final class SawScore {
+        int points, combo, bestCombo;
+        int lastHitTick = -10000;
+        int targetSince = -10000;
+        UUID activeTarget;
+    }
     private static final Map<UUID, Integer> SENT = new HashMap<>();
 
     @Override
@@ -141,13 +151,49 @@ public class Discman implements ModInitializer {
     private static void saw(ServerPlayerEntity p) {
         if (!p.getMainHandStack().isOf(ITEM) || p.isSpectator()) return;
         if (Skills.bigBeam(p)) return;
+
+        int now = p.getServer().getTicks();
+        SawScore score = SAW_SCORES.computeIfAbsent(p.getUuid(), id -> new SawScore());
+        if (now - score.lastHitTick > 40) {
+            score.combo = 0;
+            score.activeTarget = null;
+        }
+
         Vec3d eye = p.getEyePos(), look = p.getRotationVector();
         for (LivingEntity e : p.getWorld().getEntitiesByClass(LivingEntity.class, p.getBoundingBox().expand(4),
                 x -> x != p && x.isAlive() && !(x instanceof FxEntity))) {
             Vec3d to = e.getBoundingBox().getCenter().subtract(eye);
             if (to.length() > 4 || to.normalize().dotProduct(look) < 0.6 || !p.canSee(e)) continue;
-            if (e.damage(DamageSource.player(p), 6 * Skills.boost(p))) Skills.sawEffect(p, e);
+
+            // The saw is a sustained weapon: each confirmed contact can score, not just the first hit.
+            e.timeUntilRegen = 0;
+            if (e.damage(DamageSource.player(p), 6 * Skills.boost(p))) {
+                if (!e.getUuid().equals(score.activeTarget) || now - score.targetSince > 10) {
+                    score.activeTarget = e.getUuid();
+                    score.targetSince = now;
+                }
+                score.combo = now - score.lastHitTick <= 40 ? score.combo + 1 : 1;
+                score.bestCombo = Math.max(score.bestCombo, score.combo);
+                score.lastHitTick = now;
+
+                int targetTicks = Math.max(0, now - score.targetSince);
+                float multiplier = targetTicks >= 200 ? 1.2f : 1.0f;
+                int comboBonus = Math.min(10, Math.max(0, (score.combo - 1) / 5));
+                score.points += Math.round(10 * multiplier) + comboBonus;
+                Skills.sawEffect(p, e);
+            }
         }
+
+        int targetTicks = score.activeTarget == null ? 0 : Math.max(0, now - score.targetSince);
+        float multiplier = targetTicks >= 200 ? 1.2f : 1.0f;
+        PacketByteBuf scoreBuf = PacketByteBufs.create();
+        scoreBuf.writeInt(score.points);
+        scoreBuf.writeInt(score.combo);
+        scoreBuf.writeInt(score.bestCombo);
+        scoreBuf.writeFloat(multiplier);
+        scoreBuf.writeInt(targetTicks);
+        ServerPlayNetworking.send(p, SCORE, scoreBuf);
+
         p.world.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BLOCK_GRINDSTONE_USE,
                 p.getSoundCategory(), 0.7f, 1.6f);
     }
