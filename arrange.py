@@ -68,3 +68,8 @@ for name, (item, color) in CENTER.items():
         + chunk(b"IHDR", struct.pack(">IIBBBBB", 16, 16, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
     put(A + f"models/item/disc_{name}.json", json.dumps({"parent": "minecraft:item/generated",
         "textures": {"layer0": "discman:item/disc_" + name}}))
+
+# ---- модель голема из Blockbench (GeckoLib) ----
+for src, dst in (("golem.geo.json", "geo/golem.geo.json"), ("golem.animation.json", "animations/golem.animation.json"),
+                 ("golem.png", "textures/entity/golem.png")):
+    put(A + dst, open(src, "rb").read())

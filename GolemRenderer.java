@@ -1,25 +1,23 @@
 package discman.client;
 
 import discman.GolemEntity;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.screen.PlayerScreenHandler;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3f;
+import software.bernie.geckolib3.model.AnimatedGeoModel;
+import software.bernie.geckolib3.renderers.geo.GeoEntityRenderer;
 
-public class GolemRenderer extends EntityRenderer<GolemEntity> {
-    public GolemRenderer(EntityRendererFactory.Context ctx) { super(ctx); }
-    @Override
-    public void render(GolemEntity e, float yaw, float delta, MatrixStack m, VertexConsumerProvider v, int light) {
-        m.push();
-        m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(-yaw));
-        float swing = MathHelper.sin(e.limbAngle * 0.6f) * Math.min(1, e.limbDistance) * 32; // шаг
-        Models.golem(new Paint(m, v), e.age + delta, 1, swing);
-        m.pop();
-        super.render(e, yaw, delta, m, v, light);
+/** Голем: модель, текстура и анимации лежат в ресурсах и правятся в Blockbench. */
+public class GolemRenderer extends GeoEntityRenderer<GolemEntity> {
+    public GolemRenderer(EntityRendererFactory.Context ctx) {
+        super(ctx, new Model());
+        shadowRadius = 1.1f;
     }
-    @Override public Identifier getTexture(GolemEntity e) { return PlayerScreenHandler.BLOCK_ATLAS_TEXTURE; }
+
+    private static class Model extends AnimatedGeoModel<GolemEntity> {
+        @Override public Identifier getModelLocation(GolemEntity e) { return new Identifier("discman", "geo/golem.geo.json"); }
+        @Override public Identifier getTextureLocation(GolemEntity e) { return new Identifier("discman", "textures/entity/golem.png"); }
+        @Override public Identifier getAnimationFileLocation(GolemEntity e) {
+            return new Identifier("discman", "animations/golem.animation.json");
+        }
+    }
 }

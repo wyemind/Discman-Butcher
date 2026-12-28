@@ -2,7 +2,6 @@ package discman.client;
 
 import java.util.Random;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.Vec3f;
 
 /** Крупные модели: молнии, шар, голем, корабль, акула и другие. */
 final class Models {
@@ -163,86 +162,5 @@ final class Models {
     private static Vec3d wave(int x, int z, double level, float t) {
         double px = x * 2.2, pz = z * 2.2;
         return v(px, level + Math.sin(px * 0.35 + t * 0.11) * 0.5 + Math.cos(pz * 0.28 + t * 0.085) * 0.45, pz);
-    }
-
-    /** Железный голем жителей с ветряками. Лицом в +Z. swing: угол шага в градусах. */
-    static void golem(Paint p, float t, float build, float swing) {
-        int iron = 0xDAD2C2, dark = 0xB3AA98, vine = 0x4C7A28;
-        if (build < 1) p.ring(v(0, 3 * build, 0), 1.7, 0.05, 0, t * 0.1, 0x5CFF90, 200);
-        for (int s : new int[]{-1, 1}) { // ноги
-            if (part(p, build, 0.05f)) {
-                pivot(p, s * 0.3, 1.0, 0, swing * s);
-                p.box(0, -0.45, 0, 0.38, 0.9, 0.36, iron);
-                p.box(0, -0.92, 0.03, 0.42, 0.16, 0.46, dark);
-                p.m.pop();
-                p.m.pop();
-            }
-        }
-        if (part(p, build, 0.2f)) { p.box(0, 1.16, 0, 0.6, 0.34, 0.4, dark); p.m.pop(); }
-        if (part(p, build, 0.35f)) { // грудь
-            p.box(0, 1.78, 0, 1.2, 0.9, 0.7, iron);
-            p.box(0, 2.27, -0.02, 1.08, 0.1, 0.62, 0xE8E2D4);
-            p.box(-0.3, 1.9, 0.355, 0.44, 0.42, 0.02, 0xE8E2D4);
-            p.box(0.3, 1.9, 0.355, 0.44, 0.42, 0.02, 0xE8E2D4);
-            p.box(0, 1.52, 0.355, 0.7, 0.05, 0.02, dark);
-            p.m.pop();
-        }
-        for (int s : new int[]{-1, 1}) { // длинные руки
-            if (part(p, build, 0.55f)) {
-                pivot(p, s * 0.78, 2.12, 0, -swing * s);
-                p.box(0, -0.35, 0, 0.3, 0.8, 0.34, iron);
-                p.box(0, -1.0, 0, 0.34, 0.62, 0.4, iron);
-                p.box(0, -1.38, 0, 0.38, 0.18, 0.44, dark);
-                p.box(0, -0.71, 0, 0.32, 0.05, 0.36, dark);
-                p.m.pop();
-                p.m.pop();
-            }
-        }
-        if (part(p, build, 0.75f)) { // голова жителя
-            p.box(0, 2.62, 0.3, 0.52, 0.62, 0.5, iron);
-            p.box(0, 2.73, 0.56, 0.54, 0.09, 0.03, 0x6B6254);
-            for (int s : new int[]{-1, 1}) {
-                p.box(s * 0.12, 2.65, 0.56, 0.11, 0.06, 0.02, 0xEFEAE0);
-                p.box(s * 0.1, 2.65, 0.572, 0.05, 0.055, 0.01, 0xB0221C);
-            }
-            p.box(0, 2.48, 0.62, 0.14, 0.3, 0.14, 0xA8765A);
-            p.box(0, 2.36, 0.56, 0.3, 0.04, 0.02, 0x6B6254);
-            p.m.pop();
-        }
-        if (build < 0.9f) return;
-        double[][] vines = {{-0.55, 2.2, -0.3, 1.5}, {-0.45, 1.75, 0.45, 1.3}, {0.5, 2.25, 0.4, 2.05}, {0.42, 1.55, 0.2, 1.1},
-                {-0.2, 1.3, -0.35, 0.8}, {0.1, 2.85, 0.24, 2.55}};
-        for (double[] q : vines) { // лианы с листьями
-            double z = q[1] > 2.4 ? 0.57 : 0.37;
-            Vec3d a = v(q[0], q[1], z), b = v(q[2], (q[1] + q[3]) / 2, z + 0.01), c = v(q[0] * 0.9, q[3], z);
-            p.tube(a, b, 0.022, 0.022, 4, vine, 255, false);
-            p.tube(b, c, 0.022, 0.018, 4, vine, 255, false);
-            p.box(b.x, b.y, z + 0.02, 0.09, 0.07, 0.02, 0x66A032);
-            p.box(c.x + 0.04, c.y, z + 0.02, 0.07, 0.09, 0.02, 0x66A032);
-        }
-        for (int s : new int[]{-1, 1}) { // ветряки за спиной
-            p.tube(v(s * 0.38, 1.9, -0.35), v(s * 0.55, 3.15, -0.55), 0.07, 0.05, 8, 0x6E6A70, 255, false);
-            Vec3d hub = v(s * 0.55, 3.2, -0.55);
-            p.ball(hub, 0.11, 0.11, 0.11, 0x8A868C, 255, false);
-            for (int i = 0; i < 4; i++) {
-                double a = t * 0.45 * s + i * Math.PI / 2;
-                Vec3d out = v(Math.cos(a), 0, Math.sin(a)), cross = v(-out.z, 0, out.x);
-                p.quad(hub.add(out.multiply(0.1)), hub.add(out.multiply(0.55)).add(cross.multiply(0.05)).add(0, 0.14, 0),
-                        hub.add(out.multiply(0.55)).add(cross.multiply(0.22)).add(0, -0.1, 0), hub.add(cross.multiply(0.12)), 0x57D9D2, 235);
-            }
-        }
-    }
-    private static void pivot(Paint p, double x, double y, double z, float angle) {
-        p.m.push();
-        p.m.translate(x, y, z);
-        p.m.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(angle));
-    }
-    /** Часть прилетает сверху, когда подошла её очередь. После true нужно вызвать pop. */
-    private static boolean part(Paint p, float build, float from) {
-        if (build < from) return false;
-        float k = Math.min(1, (build - from) / 0.2f);
-        p.m.push();
-        p.m.translate(0, (1 - k) * (1 - k) * 7, 0);
-        return true;
     }
 }

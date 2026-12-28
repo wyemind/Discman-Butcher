@@ -34,7 +34,7 @@ public final class CineCamera {
     public static int time() { return time; }
     /** Во время ульты видны только герой и враг. */
     public static boolean hides(Entity e) {
-        return shot != 0 && e.getId() != subjectId && e.getId() != targetId && !(e instanceof FxEntity);
+        return shot != 0 && e.getId() != subjectId && e.getId() != targetId && !(e instanceof FxEntity) && !(e instanceof discman.GolemEntity);
     }
 
     private static Vec3d lerped(Entity e, float d) {

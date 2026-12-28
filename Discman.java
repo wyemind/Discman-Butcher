@@ -82,6 +82,7 @@ public class Discman implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        software.bernie.geckolib3.GeckoLib.initialize();
         FabricDefaultAttributeRegistry.register(FX, FxEntity.attributes());
         FabricDefaultAttributeRegistry.register(GOLEM, GolemEntity.attributes());
         Skills.register();

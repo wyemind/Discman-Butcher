@@ -121,11 +121,6 @@ final class Fx2 {
                 p.glow(c.add(fwd), c.add(0, 0.13, 0), c.subtract(fwd), c.add(0, -0.13, 0), i % 2 == 0 ? 0x3FE070 : 0xB0FFB8, 230);
             }
             for (int i = 0; i < 3; i++) p.ring(look.multiply(3).add(0, 0.6 + i * 1.1, 0), 2.2 - i * 0.2, 0.025, 0.15, t * (0.08 + i * 0.03), 0xCFFFE0, 140);
-            m.push();
-            m.translate(look.x * 3, 0, look.z * 3);
-            m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(-e.aimYaw() + 180));
-            Models.golem(p, t, Math.min(1, t / 100f), 0);
-            m.pop();
         } else if (kind == FxEntity.LAPIS_STAGE) {
             Models.sea(p, 4, t);
             m.push();

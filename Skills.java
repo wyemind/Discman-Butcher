@@ -38,6 +38,7 @@ public final class Skills {
         float yaw, pitch;
         FxEntity fx;
         Vec3d foeStart, foeBack;
+        GolemEntity golem;
     }
     private static final Map<UUID, Cast> CASTS = new HashMap<>();
     private static final Map<String, Integer> COOLDOWN = new HashMap<>();

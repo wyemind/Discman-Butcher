@@ -186,11 +186,17 @@ public final class Skills2 {
             case FxEntity.EMERALD_STAGE -> { // сборка голема и посадка
                 Skills.move(p, c.start, c.yaw);
                 if (t % 12 == 0 && t < 96) Skills.sound(p, SoundEvents.BLOCK_ANVIL_LAND, 0.9f + t / 200f);
+                if (t == 1) {
+                    c.golem = Discman.GOLEM.create(w);
+                    Vec3d at = c.start.add(look.multiply(3.5));
+                    c.golem.refreshPositionAndAngles(at.x, at.y, at.z, c.yaw + 180, 0);
+                    c.golem.setBodyYaw(c.yaw + 180);
+                    c.golem.setHeadYaw(c.yaw + 180);
+                    w.spawnEntity(c.golem);
+                    c.golem.act(GolemEntity.BUILD, 128);
+                }
                 if (t == 128) {
-                    GolemEntity g = Discman.GOLEM.create(w);
-                    Vec3d at = c.start.add(look.multiply(3));
-                    g.refreshPositionAndAngles(at.x, at.y, at.z, c.yaw, 0);
-                    w.spawnEntity(g);
+                    GolemEntity g = c.golem;
                     Skills.end(p);
                     p.startRiding(g, true);
                     Skills.say(p, "ЛКМ: подбросить, G: прыжок с волной");

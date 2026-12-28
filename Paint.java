@@ -10,6 +10,7 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Matrix3f;
 import net.minecraft.util.math.Matrix4f;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.Vector4f;
 
 /** 3D-движок эффектов: гладкое освещение с бликами, фаски и настоящее свечение (сложение цветов). */
 final class Paint {
@@ -43,15 +44,40 @@ final class Paint {
         return mix(c, 0xFFFFFF, Math.pow(Math.max(0, d), 18) * 0.55);
     }
 
+    /** Прозрачные вершины копятся и рисуются в flush(), уже после всего непрозрачного. */
+    private final java.util.List<float[]> later = new java.util.ArrayList<>();
+
     private void solid(Vec3d p, Matrix4f pos, Matrix3f normal, VertexConsumer out, int color, int alpha) {
         out.vertex(pos, (float) p.x, (float) p.y, (float) p.z)
                 .color(color >> 16 & 255, color >> 8 & 255, color & 255, alpha)
                 .texture(0, 0).overlay(OverlayTexture.DEFAULT_UV).light(15728880).normal(normal, 0, 1, 0).next();
     }
+    private void defer(Vec3d p, int color, int alpha) {
+        Vector4f q = new Vector4f((float) p.x, (float) p.y, (float) p.z, 1);
+        q.transform(m.peek().getPositionMatrix());
+        later.add(new float[]{q.getX(), q.getY(), q.getZ(), color, alpha});
+    }
+    void flush() {
+        if (later.isEmpty()) return;
+        // этот слой не пишет в буфер глубины, поэтому ореол ничего не закрывает
+        VertexConsumer out = v.getBuffer(RenderLayer.getBeaconBeam(WHITE, true));
+        for (float[] q : later) {
+            int color = (int) q[3];
+            out.vertex(q[0], q[1], q[2]).color(color >> 16 & 255, color >> 8 & 255, color & 255, (int) q[4])
+                    .texture(0, 0).overlay(OverlayTexture.DEFAULT_UV).light(15728880).normal(0, 1, 0).next();
+        }
+        later.clear();
+    }
     /** Четыре вершины, у каждой свой цвет. */
     void quad4(Vec3d a, Vec3d b, Vec3d c, Vec3d d, int ca, int cb, int cc, int cd, int alpha) {
-        VertexConsumer out = v.getBuffer(alpha < 255 ? RenderLayer.getEntityTranslucent(WHITE)
-                : RenderLayer.getEntityCutoutNoCull(WHITE));
+        if (alpha < 255) {
+            defer(a, ca, alpha);
+            defer(b, cb, alpha);
+            defer(c, cc, alpha);
+            defer(d, cd, alpha);
+            return;
+        }
+        VertexConsumer out = v.getBuffer(RenderLayer.getEntityCutoutNoCull(WHITE));
         Matrix4f pos = m.peek().getPositionMatrix();
         Matrix3f normal = m.peek().getNormalMatrix();
         solid(a, pos, normal, out, ca, alpha);
@@ -62,22 +88,14 @@ final class Paint {
     void grad(Vec3d a, Vec3d b, Vec3d c, Vec3d d, int low, int high, int alpha) {
         quad4(a, b, c, d, low, low, high, high, alpha);
     }
-    /** Свечение: полупрозрачное складывается с фоном, как блум. */
+    /** Свечение. */
     void glow(Vec3d a, Vec3d b, Vec3d c, Vec3d d, int color, int alpha) {
-        if (alpha >= 255) { quad4(a, b, c, d, color, color, color, color, 255); return; }
-        add(a, b, c, d, color, color, alpha, alpha);
+        quad4(a, b, c, d, color, color, color, color, Math.min(255, alpha));
     }
-    /** Аддитивная грань с затуханием: у a,b прозрачность a1, у c,d прозрачность a2. */
+    /** Грань с затуханием: у a,b прозрачность a1, у c,d прозрачность a2. Видна с обеих сторон. */
     void add(Vec3d a, Vec3d b, Vec3d c, Vec3d d, int low, int high, int a1, int a2) {
-        VertexConsumer out = v.getBuffer(RenderLayer.getLightning());
-        Matrix4f pos = m.peek().getPositionMatrix();
-        Vec3d[] q = {a, b, c, d};
-        for (int pass = 0; pass < 2; pass++) for (int i = 0; i < 4; i++) { // обе стороны
-            int k = pass == 0 ? i : 3 - i;
-            int color = k < 2 ? low : high;
-            out.vertex(pos, (float) q[k].x, (float) q[k].y, (float) q[k].z)
-                    .color(color >> 16 & 255, color >> 8 & 255, color & 255, k < 2 ? a1 : a2).next();
-        }
+        defer(a, low, a1); defer(b, low, a1); defer(c, high, a2); defer(d, high, a2);
+        defer(d, high, a2); defer(c, high, a2); defer(b, low, a1); defer(a, low, a1);
     }
     void quad(Vec3d a, Vec3d b, Vec3d c, Vec3d d, int color, int alpha) {
         Vec3d n = c.subtract(a).crossProduct(d.subtract(b)).normalize();
