@@ -297,4 +297,8 @@ public final class Skills {
     static void particles(ServerWorld w, ParticleEffect fx, Vec3d at, int n, double spread) {
         w.spawnParticles(fx, at.x, at.y, at.z, n, spread, spread, spread, 0.05);
     }
+ public static boolean isPhasing(PlayerEntity p) {
+        Cast c = CASTS.get(p.getUuid());
+        return c != null && c.kind == FxEntity.MAGMA;
+    }
 }
