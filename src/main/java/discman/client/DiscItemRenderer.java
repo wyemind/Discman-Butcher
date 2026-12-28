@@ -62,6 +62,7 @@ public final class DiscItemRenderer implements BuiltinItemRendererRegistry.Dynam
             vertex(out, pos, normal, 0, 0, 0.037f, 0.5f, 0.5f, shade, light, 0, 0, 1);
             vertex(out, pos, normal, ax, ay, 0.037f, 0.5f + ax, 0.5f - ay, shade, light, 0, 0, 1);
             vertex(out, pos, normal, bx, by, 0.037f, 0.5f + bx, 0.5f - by, shade, light, 0, 0, 1);
+            vertex(out, pos, normal, 0, 0, 0.037f, 0.5f, 0.5f, shade, light, 0, 0, 1);
         }
 
         // Concentric grooves and inset center.
@@ -104,6 +105,7 @@ public final class DiscItemRenderer implements BuiltinItemRendererRegistry.Dynam
             vertex(out, pos, normal, 0, 0, z, 0.5f, 0.5f, color, light, 0, 0, 1);
             vertex(out, pos, normal, ax, ay, z, 0.5f + ax, 0.5f - ay, color, light, 0, 0, 1);
             vertex(out, pos, normal, bx, by, z, 0.5f + bx, 0.5f - by, color, light, 0, 0, 1);
+            vertex(out, pos, normal, 0, 0, z, 0.5f, 0.5f, color, light, 0, 0, 1);
         }
     }
 
