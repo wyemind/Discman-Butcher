@@ -56,7 +56,7 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
         int kind = e.kind();
         if (kind == FxEntity.COPPER) p.sky(42, 0x3A4668, 0x080C1C);
         else if (kind == FxEntity.AMETHYST) p.sky(42, 0x5A2A8A, 0x0C0418);
-        else p.sky(42, 0xF2B84A, 0x5A2E06);
+        else p.sky(42, 0x24172F, 0xD6A448);
         if (kind == FxEntity.COPPER) {
             p.stars(41, 60, t, 0xBFD8FF);
             p.sparks(Vec3d.ZERO, 4, 5, 80, t, 0x7FD0FF);
@@ -66,19 +66,10 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
             p.aurora(36, t, 0xA040FF, 0x40D0FF);
             p.sparks(Vec3d.ZERO, 5, 6, 90, t, 0xD8A8FF);
         } else {
-            p.rays(new Vec3d(0, 30, 0), 18, 34, 1.8, 0xFFD860, t);
-            p.sparks(Vec3d.ZERO, 6, 9, 110, t, 0xFFE870);
-            // Gold ult: a royal sigil, floating crown-spires and rotating bullion glyphs.
-            p.ring(new Vec3d(0, 0.18, 0), 8.2, 0.12, 0, t * 0.018, 0xFFE15A, 185);
-            p.ring(new Vec3d(0, 0.22, 0), 6.8, 0.055, 0, -t * 0.026, 0xFFF2A0, 150);
-            for (int i = 0; i < 12; i++) {
-                double a = i * Math.PI / 6 + t * 0.012;
-                double radius = 5.2 + 0.3 * Math.sin(t * 0.08 + i);
-                Vec3d base = new Vec3d(Math.cos(a) * radius, 0.25, Math.sin(a) * radius);
-                Vec3d tip = base.add(Math.cos(a) * 0.35, 1.0 + (i % 3) * 0.35, Math.sin(a) * 0.35);
-                p.crystal(base, tip, 0.22, i % 2 == 0 ? 0xFFD23C : 0xFFF0A0, 230);
-                p.ball(tip, 0.12, 0.12, 0.12, 0xFFFFFF, 225, true);
-            }
+            // Gold: a subdued champagne halo and sparse warm sparks leave the throne readable.
+            p.halo(new Vec3d(0, 7, 0), 10.0, 0xB77E48, 22);
+            p.sparks(Vec3d.ZERO, 5.2, 8.0, 64, t, 0xE9BF76);
+            p.stars(39, 38, t, 0xF4DFC0);
         }
         Random r = new Random(e.getId());
         for (int i = 0; i < 26; i++) {
@@ -165,14 +156,27 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
             if (t > 40) {
                 Vec3d fwd = Vec3d.fromPolar(0, hero == null ? 0 : hero.getYaw()), side = new Vec3d(-fwd.z, 0, fwd.x);
                 Vec3d back = fwd.multiply(-0.55);
-                p.tube(back.add(0, rise, 0), back.add(0, rise + 2.4, 0), 0.55, 0.45, 6, 0xF0BC28, 255, false);
-                p.ball(back.add(0, rise + 1.5, 0).add(fwd.multiply(0.3)), 0.32, 0.6, 0.32, 0xA01030, 255, false);
-                p.ball(back.add(0, rise + 2.75, 0), 0.22, 0.22, 0.22, 0xFF3060, 255, true);
+                // Layered throne back: antique bronze frame, burgundy velvet and a pale-gold inlay.
+                p.tube(back.add(0, rise, 0), back.add(0, rise + 2.55, 0), 0.66, 0.62, 8, 0x5A3540, 255, false);
+                p.tube(back.add(0, rise + 0.18, 0), back.add(0, rise + 2.34, 0), 0.48, 0.46, 8, 0xA66D46, 255, false);
+                p.tube(back.add(0, rise + 0.42, 0).add(fwd.multiply(0.20)),
+                        back.add(0, rise + 2.18, 0).add(fwd.multiply(0.20)), 0.36, 0.38, 8, 0x762B4D, 255, false);
+                p.ball(back.add(0, rise + 1.22, 0).add(fwd.multiply(0.44)),
+                        0.36, 0.72, 0.16, 0xA33C61, 255, false);
+                p.ball(back.add(0, rise + 0.35, 0).add(fwd.multiply(0.40)),
+                        0.68, 0.18, 0.48, 0x5A2946, 255, false);
+                p.tube(back.add(0, rise + 2.42, 0), back.add(0, rise + 2.62, 0), 0.60, 0.48, 8, 0xE6C98F, 255, false);
+                p.ball(back.add(0, rise + 2.77, 0), 0.18, 0.22, 0.18, 0xD9F0E7, 255, true);
                 for (int s : new int[]{-1, 1}) {
                     Vec3d arm = side.multiply(s * 0.62);
-                    p.tube(arm.add(0, rise, 0), arm.add(0, rise + 0.65, 0), 0.13, 0.13, 8, 0xB8860B, 255, false);
-                    p.tube(back.add(arm).add(0, rise + 0.7, 0), arm.add(fwd.multiply(0.5)).add(0, rise + 0.7, 0), 0.12, 0.12, 8, 0xFFD23C, 255, false);
-                    p.crystal(back.add(arm).add(0, rise + 2.0, 0), back.add(arm.multiply(1.5)).add(0, rise + 3.2, 0), 0.14, 0xFFE060, 255);
+                    p.tube(arm.add(0, rise, 0), arm.add(0, rise + 0.68, 0), 0.16, 0.15, 8, 0x644050, 255, false);
+                    p.tube(back.add(arm).add(0, rise + 0.70, 0),
+                            arm.add(fwd.multiply(0.5)).add(0, rise + 0.70, 0), 0.16, 0.13, 8, 0xD7B56F, 255, false);
+                    p.tube(back.add(arm).add(0, rise + 0.82, 0),
+                            arm.add(fwd.multiply(0.5)).add(0, rise + 0.82, 0), 0.055, 0.045, 8, 0xF6E2B8, 255, false);
+                    int gem = s < 0 ? 0x64D8C8 : 0xE66B91;
+                    p.crystal(back.add(arm).add(0, rise + 1.85, 0),
+                            back.add(arm.multiply(1.25)).add(0, rise + 2.65, 0), 0.12, gem, 235);
                 }
             }
             Entity foe = e.world.getEntityById(e.targetId());
