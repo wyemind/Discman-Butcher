@@ -41,7 +41,9 @@ public class DiscmanClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.rendereregistry.v1.EntityRendererRegistry.INSTANCE.register(Discman.FX, FxRenderer::new);
         ClientPlayNetworking.registerGlobalReceiver(discman.Skills.CINE, (client, handler, buf, sender) -> {
             int kind = buf.readInt(), subject = buf.readInt(), target = buf.readInt(), ticks = buf.readInt();
-            client.execute(() -> CineCamera.start(kind, subject, target, ticks));
+            var anchor = discman.Ultimate.fromKind(kind) == null ? null
+                    : new net.minecraft.util.math.Vec3d(buf.readDouble(), buf.readDouble(), buf.readDouble());
+            client.execute(() -> CineCamera.start(kind, subject, target, ticks, anchor));
         });
         KeyBinding skill = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.discman.skill",
                 InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_Y, "category.discman"));
@@ -52,6 +54,7 @@ public class DiscmanClient implements ClientModInitializer {
             while (skill.wasPressed()) send(1);
             while (ult.wasPressed()) send(2);
         });
+        net.fabricmc.fabric.api.client.rendereregistry.v1.EntityRendererRegistry.INSTANCE.register(Discman.ULTIMATE, UltimateRenderer::new);
         net.fabricmc.fabric.api.client.rendereregistry.v1.EntityRendererRegistry.INSTANCE.register(Discman.GOLEM, GolemRenderer::new);
         KeyBinding skill2 = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.discman.skill2",
                 InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_I, "category.discman"));

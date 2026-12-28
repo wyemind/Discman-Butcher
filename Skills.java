@@ -37,7 +37,7 @@ public final class Skills {
         Vec3d start;
         float yaw, pitch;
         FxEntity fx;
-        Vec3d foeStart, foeBack;
+        Vec3d foeStart;
         GolemEntity golem;
     }
     private static final Map<UUID, Cast> CASTS = new HashMap<>();
@@ -107,11 +107,7 @@ public final class Skills {
         else if (disc == COPPER && key == 2) { if (ready(p, "orb", 500)) start(p, FxEntity.COPPER, null, 80); }
         else if (disc == AMETHYST && key == 1) { if (ready(p, "laser", 200)) start(p, FxEntity.BEAM, null, 0); }
         else if (disc == AMETHYST && key == 2) { if (ready(p, "spectrum", 700 + 300)) start(p, FxEntity.AMETHYST, null, 100); }
-        else if (disc == GOLD && key == 2) {
-            LivingEntity target = aimed(p);
-            if (target == null) say(p, "Наведи прицел на врага");
-            else if (ready(p, "fist", 900)) start(p, FxEntity.GOLD, target, 220);
-        } else if (!Skills2.use(p, disc, key)) say(p, "У этого диска нет такой способности");
+        else if (!Ultimate.use(p, disc, key) && !Skills2.use(p, disc, key)) say(p, "У этого диска нет такой способности");
     }
 
     static boolean ready(ServerPlayerEntity p, String name, int ticks) {
@@ -129,24 +125,46 @@ public final class Skills {
         c.start = p.getPos();
         c.yaw = p.getYaw();
         c.pitch = p.getPitch();
-        if (target != null) c.foeStart = c.foeBack = target.getPos();
+        if (target != null) c.foeStart = target.getPos();
         CASTS.put(p.getUuid(), c);
         if (cine == 0) return;
         // ульта: неуязвимость, декорации и кинокамера
         p.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, cine + 30, 4, false, false));
-        c.fx = fx(p, kind, p.getPos(), target == null ? -1 : target.getId(), cine);
+        boolean animatedUltimate = Ultimate.fromKind(kind) != null;
+        if (animatedUltimate) {
+            UltimateEntity model = Discman.ULTIMATE.create(p.world);
+            model.set(kind, p.getId(), target.getId(), cine + 4);
+            Vec3d at = c.foeStart;
+            model.refreshPositionAndAngles(at.x, at.y, at.z, c.yaw, 0);
+            model.setBodyYaw(c.yaw);
+            p.world.spawnEntity(model);
+            c.fx = model;
+        } else {
+            c.fx = fx(p, kind, p.getPos(), target == null ? -1 : target.getId(), cine);
+        }
         c.fx.aim(c.yaw, 0, 0);
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeInt(kind);
         buf.writeInt(p.getId());
         buf.writeInt(target == null ? -1 : target.getId());
         buf.writeInt(cine);
+        if (animatedUltimate) {
+            buf.writeDouble(c.foeStart.x);
+            buf.writeDouble(c.foeStart.y);
+            buf.writeDouble(c.foeStart.z);
+        }
         ServerPlayNetworking.send(p, CINE, buf);
     }
 
     private static void tick(ServerPlayerEntity p, Cast c) {
         int t = ++c.t;
         if (!p.isAlive() || t > 420 || c.target != null && c.target.world != p.world) { end(p); return; }
+        Ultimate ultimate = Ultimate.fromKind(c.kind);
+        if (ultimate != null) {
+            if (c.fx.isRemoved() || c.fx.world != p.world) end(p);
+            else ultimate.tick(p, c);
+            return;
+        }
         ServerWorld w = p.getWorld();
         float power = boost(p);
         switch (c.kind) {
@@ -190,24 +208,6 @@ public final class Skills {
                     if (c.fx.isRemoved()) c.fx = null;
                 }
                 if (t >= 300) end(p);
-            }
-            case FxEntity.GOLD -> { // трон из золота и кулак с неба
-                if (c.target.world != w) { end(p); return; }
-                Vec3d d = c.target.getPos().subtract(c.start);
-                float yaw = (float) Math.toDegrees(Math.atan2(d.z, d.x)) - 90;
-                double height = t < 60 ? t / 10.0 : t < 190 ? 6 : Math.max(0, 6 - (t - 190) / 4.0);
-                move(p, c.start.add(0, height, 0), yaw);
-                if (t % 12 == 0 && t < 60) sound(p, SoundEvents.BLOCK_ANVIL_LAND, 0.6f);
-                if (t == 100) sound(p, SoundEvents.BLOCK_BEACON_ACTIVATE, 0.6f);
-                if (t == 170) {
-                    Vec3d at = c.target.getPos();
-                    for (LivingEntity e : targets(p, new Box(at, at).expand(4.5))) hit(p, e, 110);
-                    particles(w, ParticleTypes.EXPLOSION_EMITTER, at, 2, 1);
-                    particles(w, new ItemStackParticleEffect(ParticleTypes.ITEM, new ItemStack(Items.GOLD_INGOT)),
-                            at.add(0, 1, 0), 150, 1.8);
-                    sound(p, SoundEvents.ENTITY_GENERIC_EXPLODE, 0.6f);
-                }
-                if (t >= 220) end(p);
             }
             default -> Skills2.tick(p, c);
         }
@@ -282,9 +282,6 @@ public final class Skills {
         Cast c = CASTS.remove(p.getUuid());
         if (c == null) return;
         if (c.fx != null) c.fx.discard();
-        if ((c.kind == FxEntity.GOLD || c.kind == FxEntity.LAPIS_STAGE) && p.isAlive()) move(p, c.start, p.getYaw());
-        if (c.target != null && c.foeBack != null && c.target.isAlive() && c.kind != FxEntity.GOLD)
-            c.target.requestTeleport(c.foeBack.x, c.foeBack.y, c.foeBack.z);
         p.fallDistance = 0;
     }
     static void hit(ServerPlayerEntity p, LivingEntity e, float damage) {

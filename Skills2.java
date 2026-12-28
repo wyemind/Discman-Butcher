@@ -94,20 +94,13 @@ public final class Skills2 {
             if (Skills.ready(p, "golem", 2400)) Skills.start(p, FxEntity.EMERALD_STAGE, null, 130);
             return true;
         }
-        if (disc == LAPIS || disc == DIAMOND || disc == NETHERITE) {
-            LivingEntity t = Skills.aimed(p);
-            if (t == null) Skills.say(p, "Наведи прицел на врага");
-            else if (Skills.ready(p, "ult" + disc, 1200)) Skills.start(p, disc == LAPIS ? FxEntity.LAPIS_STAGE
-                    : disc == DIAMOND ? FxEntity.DIAMOND_STAGE : FxEntity.NETHER_STAGE, t, disc == LAPIS ? 240 : 230);
-            return true;
-        }
         return false;
     }
 
     static void tick(ServerPlayerEntity p, Skills.Cast c) {
         int t = c.t;
         ServerWorld w = p.getWorld();
-        Vec3d look = Vec3d.fromPolar(0, c.yaw), side = new Vec3d(-look.z, 0, look.x);
+        Vec3d look = Vec3d.fromPolar(0, c.yaw);
         switch (c.kind) {
             case FxEntity.SLASH -> { // три водяных разреза
                 if (t == 1 || t == 9 || t == 17) {
@@ -202,63 +195,7 @@ public final class Skills2 {
                     Skills.say(p, "ЛКМ: подбросить, G: прыжок с волной");
                 }
             }
-            case FxEntity.LAPIS_STAGE -> { // палуба, акулы и шторм
-                Vec3d deck = c.start.add(0, 8, 0), foe = deck.add(look.multiply(5)), sea = c.start.add(look.multiply(13)).add(0, 3, 0);
-                Skills.move(p, deck, c.yaw);
-                Vec3d to = foe;
-                if (t > 90 && t <= 130) {
-                    double k = (t - 90) / 40.0;
-                    to = foe.add(sea.subtract(foe).multiply(k)).add(0, Math.sin(k * Math.PI) * 4, 0);
-                } else if (t > 130) to = sea.add(0, Math.sin(t * 0.3) * 0.4, 0);
-                hold(c, to);
-                if (t == 60) Skills.say(p, "Прыгай.");
-                if (t % 50 == 5) Skills.sound(p, SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER, 1f);
-                if (t > 130 && t < 225 && t % 10 == 0 && c.target.isAlive()) {
-                    Skills.hit(p, c.target, 14);
-                    Skills.particles(w, ParticleTypes.SPLASH, sea.add(0, 1, 0), 80, 1.5);
-                    Skills.sound(p, SoundEvents.ENTITY_EVOKER_FANGS_ATTACK, 0.7f);
-                }
-                if (t >= 240) Skills.end(p);
-            }
-            case FxEntity.DIAMOND_STAGE -> { // ледяной дворец и стул
-                Vec3d far = c.start.add(look.multiply(12)), near = c.start.add(look.multiply(5));
-                float away = c.yaw + 180;
-                float face = t < 85 ? away : t < 180 ? c.yaw : away;
-                double step = t < 80 ? 0 : t < 95 ? (t - 80) / 15.0 : t < 180 ? 1 : t < 195 ? 1 - (t - 180) / 15.0 : 0;
-                Skills.move(p, c.start.add(side.multiply(1.4 * step)), face);
-                hold(c, t < 75 ? far.add(near.subtract(far).multiply(t / 75.0)) : near);
-                if (t == 85) Skills.sound(p, SoundEvents.ITEM_ARMOR_EQUIP_DIAMOND, 0.6f);
-                if (t >= 110 && t <= 175 && t % 13 == 0) Skills.sound(p, SoundEvents.BLOCK_GLASS_PLACE, 0.5f + (t - 110) / 100f);
-                if (t == 215) {
-                    Skills.hit(p, c.target, 170);
-                    Skills.particles(w, ParticleTypes.SNOWFLAKE, near.add(0, 1, 0), 250, 1.5);
-                    Skills.sound(p, SoundEvents.BLOCK_GLASS_BREAK, 0.5f);
-                }
-                if (t >= 230) Skills.end(p);
-            }
-            case FxEntity.NETHER_STAGE -> { // солнце на голову
-                Skills.move(p, c.start, c.yaw);
-                hold(c, c.foeStart);
-                if (t % 30 == 5 && t < 175) Skills.sound(p, SoundEvents.ITEM_FIRECHARGE_USE, 0.5f);
-                if (t == 180) {
-                    for (LivingEntity e : Skills.targets(p, new Box(c.foeStart, c.foeStart).expand(7))) {
-                        Skills.hit(p, e, 220);
-                        e.setOnFireFor(10);
-                    }
-                    Skills.particles(w, ParticleTypes.EXPLOSION_EMITTER, c.foeStart, 6, 3);
-                    Skills.particles(w, ParticleTypes.FLAME, c.foeStart.add(0, 1, 0), 500, 3);
-                    Skills.sound(p, SoundEvents.ENTITY_GENERIC_EXPLODE, 0.4f);
-                }
-                if (t >= 230) Skills.end(p);
-            }
             default -> Skills.end(p);
         }
-    }
-
-    private static void hold(Skills.Cast c, Vec3d at) {
-        if (!c.target.isAlive()) return;
-        c.target.setVelocity(Vec3d.ZERO);
-        c.target.fallDistance = 0;
-        c.target.requestTeleport(at.x, at.y, at.z);
     }
 }

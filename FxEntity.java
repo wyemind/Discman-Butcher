@@ -12,9 +12,9 @@ import net.minecraft.world.World;
 
 /** Видимая часть способностей: молнии, шар, лучи и декорации ульт. */
 public class FxEntity extends MobEntity {
-    public static final int BOLT = 1, ORB = 2, BEAM = 3, BIG_BEAM = 4, COPPER = 5, AMETHYST = 6, GOLD = 7,
+    public static final int BOLT = 1, ORB = 2, BEAM = 3, BIG_BEAM = 4, COPPER = 5, AMETHYST = 6,
             SLASH = 8, SHARD = 9, ICEWAVE = 10, CREEPER = 11, PUDDLE = 12, MAGMA = 13, BREATH = 14,
-            EMERALD_STAGE = 15, LAPIS_STAGE = 16, DIAMOND_STAGE = 17, NETHER_STAGE = 18;
+            EMERALD_STAGE = 15;
     public float damage;
     public net.minecraft.entity.LivingEntity homing;
     private final java.util.Set<java.util.UUID> struck = new java.util.HashSet<>();
