@@ -73,12 +73,17 @@ public class Discman implements ModInitializer {
             FabricEntityTypeBuilder.create(SpawnGroup.MISC, FxEntity::new)
                     .dimensions(EntityDimensions.fixed(0.5f, 0.5f)).trackRangeBlocks(128).trackedUpdateRate(1).build());
 
+    public static final EntityType<GolemEntity> GOLEM = Registry.register(Registry.ENTITY_TYPE,
+            new Identifier("discman", "golem"), FabricEntityTypeBuilder.create(SpawnGroup.MISC, GolemEntity::new)
+                    .dimensions(EntityDimensions.fixed(2.0f, 2.8f)).build());
+
     private static final Map<UUID, Set<UUID>> LISTENERS = new HashMap<>();
     private static final Map<UUID, Integer> SENT = new HashMap<>();
 
     @Override
     public void onInitialize() {
         FabricDefaultAttributeRegistry.register(FX, FxEntity.attributes());
+        FabricDefaultAttributeRegistry.register(GOLEM, GolemEntity.attributes());
         Skills.register();
         for (int i = 0; i < DISCS.length; i++) {
             DISC_ITEMS[i] = new Item(new Item.Settings().group(ItemGroup.MISC).maxCount(1));

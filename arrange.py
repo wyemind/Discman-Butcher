@@ -13,11 +13,11 @@ R = "src/main/resources/"
 A = R + "assets/discman/"
 put(R + "fabric.mod.json", open("fabric.mod.json", "rb").read())
 put(R + "discman.mixins.json", json.dumps({"required": True, "package": "discman.mixin", "compatibilityLevel": "JAVA_17",
-    "client": ["SawPoseMixin", "FirstPersonSawMixin", "CineCameraMixin", "HideMixin"], "injectors": {"defaultRequire": 1}}))
+    "client": ["SawPoseMixin", "FirstPersonSawMixin", "CineCameraMixin", "HideMixin"], "mixins": ["PowderSnowMixin"], "injectors": {"defaultRequire": 1}}))
 NAMES = {"amethyst": "Аметистовый", "diamond": "Алмазный", "copper": "Медный", "gold": "Золотой",
          "netherite": "Незеритовый", "lapis": "Лазуритовый", "emerald": "Изумрудный"}
 lang = {"item.discman.discman_butcher": "Discman Butcher", "key.discman.track": "Discman: следующая песня",
-        "category.discman": "Discman", "key.discman.skill": "Discman: приём", "key.discman.ult": "Discman: ульта"}
+        "category.discman": "Discman", "key.discman.skill": "Discman: приём", "key.discman.ult": "Discman: ульта", "key.discman.skill2": "Discman: приём 2", "key.discman.golemjump": "Discman: прыжок голема"}
 lang.update({f"item.discman.disc_{k}": v + " диск" for k, v in NAMES.items()})
 put(A + "lang/ru_ru.json", json.dumps(lang, ensure_ascii=False))
 

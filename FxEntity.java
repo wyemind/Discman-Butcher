@@ -12,7 +12,12 @@ import net.minecraft.world.World;
 
 /** Видимая часть способностей: молнии, шар, лучи и декорации ульт. */
 public class FxEntity extends MobEntity {
-    public static final int BOLT = 1, ORB = 2, BEAM = 3, BIG_BEAM = 4, COPPER = 5, AMETHYST = 6, GOLD = 7;
+    public static final int BOLT = 1, ORB = 2, BEAM = 3, BIG_BEAM = 4, COPPER = 5, AMETHYST = 6, GOLD = 7,
+            SLASH = 8, SHARD = 9, ICEWAVE = 10, CREEPER = 11, PUDDLE = 12, MAGMA = 13, BREATH = 14,
+            EMERALD_STAGE = 15, LAPIS_STAGE = 16, DIAMOND_STAGE = 17, NETHER_STAGE = 18;
+    public float damage;
+    public net.minecraft.entity.LivingEntity homing;
+    private final java.util.Set<java.util.UUID> struck = new java.util.HashSet<>();
     private static final TrackedData<Integer> KIND = DataTracker.registerData(FxEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private static final TrackedData<Integer> OWNER = DataTracker.registerData(FxEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private static final TrackedData<Integer> TARGET = DataTracker.registerData(FxEntity.class, TrackedDataHandlerRegistry.INTEGER);
@@ -61,6 +66,40 @@ public class FxEntity extends MobEntity {
         if (world.isClient) return;
         if (--life <= 0) { discard(); return; }
         if (velocity != Vec3d.ZERO) setPosition(getX() + velocity.x, getY() + velocity.y, getZ() + velocity.z);
+        if (damage > 0 || kind() == CREEPER) attack();
+    }
+    private void attack() {
+        net.minecraft.entity.Entity o = world.getEntityById(ownerId());
+        if (!(o instanceof net.minecraft.entity.player.PlayerEntity owner)) return;
+        if (kind() == CREEPER) { // бежит к цели и взрывается без разрушения блоков
+            if (homing == null || !homing.isAlive()) { discard(); return; }
+            Vec3d to = homing.getPos().subtract(getPos());
+            if (to.length() > 1.3) {
+                Vec3d step = to.normalize().multiply(0.3);
+                setPosition(getX() + step.x, getY() + step.y, getZ() + step.z);
+                setYaw((float) Math.toDegrees(Math.atan2(to.z, to.x)) - 90);
+                return;
+            }
+            ((net.minecraft.server.world.ServerWorld) world).spawnParticles(net.minecraft.particle.ParticleTypes.EXPLOSION,
+                    getX(), getY() + 0.5, getZ(), 6, 0.6, 0.6, 0.6, 0);
+            playSound(net.minecraft.sound.SoundEvents.ENTITY_GENERIC_EXPLODE, 1, 1.5f);
+            homing.timeUntilRegen = 0;
+            homing.damage(DamageSource.player(owner), 30);
+            discard();
+            return;
+        }
+        double reach = kind() == SLASH ? 1.8 : kind() == PUDDLE ? 0.5 : 0.4;
+        for (net.minecraft.entity.LivingEntity e : world.getEntitiesByClass(net.minecraft.entity.LivingEntity.class,
+                getBoundingBox().expand(reach, kind() == SLASH ? 0.8 : 0.4, reach),
+                x -> x != owner && x.isAlive() && !(x instanceof FxEntity))) {
+            if (kind() == PUDDLE) {
+                if (age % 10 == 0) { e.damage(DamageSource.player(owner), damage); e.setOnFireFor(3); }
+            } else if (struck.add(e.getUuid())) {
+                e.timeUntilRegen = 0;
+                e.damage(DamageSource.player(owner), damage);
+                if (kind() == SHARD) { discard(); return; }
+            }
+        }
     }
     @Override public boolean damage(DamageSource source, float amount) { return false; }
     @Override public boolean isPushable() { return false; }

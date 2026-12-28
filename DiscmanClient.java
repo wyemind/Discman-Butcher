@@ -16,7 +16,7 @@ import net.minecraft.util.Hand;
 import org.lwjgl.glfw.GLFW;
 
 public class DiscmanClient implements ClientModInitializer {
-    private static void send(int key) {
+    static void send(int key) {
         if (net.minecraft.client.MinecraftClient.getInstance().player == null) return;
         var buf = PacketByteBufs.create();
         buf.writeInt(key);
@@ -51,6 +51,18 @@ public class DiscmanClient implements ClientModInitializer {
             CineCamera.tick(client);
             while (skill.wasPressed()) send(1);
             while (ult.wasPressed()) send(2);
+        });
+        net.fabricmc.fabric.api.client.rendereregistry.v1.EntityRendererRegistry.INSTANCE.register(Discman.GOLEM, GolemRenderer::new);
+        KeyBinding skill2 = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.discman.skill2",
+                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_I, "category.discman"));
+        KeyBinding jump = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.discman.golemjump",
+                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, "category.discman"));
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            Passives.tick(client);
+            while (skill2.wasPressed()) send(3);
+            while (jump.wasPressed()) Passives.golemJump(client);
+            if (client.player != null && client.player.getVehicle() instanceof discman.GolemEntity
+                    && client.currentScreen == null && client.options.attackKey.isPressed() && client.player.age % 4 == 0) send(5);
         });
         KeyBinding next = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.discman.track",
                 InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_M, "category.discman"));

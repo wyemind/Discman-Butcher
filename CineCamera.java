@@ -64,6 +64,25 @@ public final class CineCamera {
                 double a = Math.atan2(face.z, face.x) + 0.6 + (t - 30) * 0.035;
                 want = at.add(Math.cos(a) * 10, 3.5, Math.sin(a) * 10); to = at.add(face.multiply(3)).add(0, 2.5, 0);
             } else { want = at.subtract(face.multiply(5)).add(side.multiply(2.2)).add(0, 3, 0); to = at.add(face.multiply(10)).add(0, 1.8, 0); }
+        } else if (shot >= FxEntity.EMERALD_STAGE) {
+            Vec3d f = foe != null ? lerped(foe, delta) : at.add(face.multiply(3));
+            float k = t / length;
+            part = k < 0.25 ? 0 : k < 0.45 ? 1 : k < 0.86 ? 2 : 3;
+            if (shot == FxEntity.EMERALD_STAGE) {
+                double a = Math.atan2(face.z, face.x) + 0.5 - t * 0.008;
+                want = at.add(Math.cos(a) * 9, 2.5 + part * 0.5, Math.sin(a) * 9);
+                to = at.add(face.multiply(3)).add(0, 2, 0);
+                part = 0;
+            } else if (part == 0) { want = at.add(side.multiply(11)).subtract(face.multiply(6)).add(0, 5, 0); to = at.add(face.multiply(5)).add(0, 1, 0); }
+            else if (part == 1) {
+                // крупный план лица: сидя в алмазной сцене герой смотрит назад
+                Vec3d front = Vec3d.fromPolar(0, s.getYaw());
+                want = at.add(front.multiply(3.2)).add(0, 1.7, 0); to = at.add(0, 1.4, 0);
+            } else if (part == 2) {
+                boolean sun = shot == FxEntity.NETHER_STAGE;
+                want = at.add(side.multiply(sun ? 16 : 7)).subtract(face.multiply(sun ? 9 : 5)).add(0, sun ? 6 : 4, 0);
+                to = sun ? f.add(0, 11 - 10 * MathHelper.clamp((t - 130) / 50.0, 0, 1), 0) : f.add(0, 1, 0);
+            } else { want = at.add(side.multiply(13)).add(0, 6, 0); to = f.add(0, 1, 0); }
         } else {
             Vec3d f = foe != null ? lerped(foe, delta) : at.add(face.multiply(8));
             Vec3d d = new Vec3d(f.x - origin.x, 0.001, f.z - origin.z).normalize(), across = new Vec3d(-d.z, 0, d.x);

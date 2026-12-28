@@ -21,10 +21,21 @@ public class HeldSawFeature extends FeatureRenderer<AbstractClientPlayerEntity, 
     @Override
     public void render(MatrixStack m, VertexConsumerProvider v, int light, AbstractClientPlayerEntity p, float limbAngle,
                        float limbDistance, float tickDelta, float progress, float headYaw, float headPitch) {
-        if (p.isInvisible() || !p.getMainHandStack().isOf(Discman.ITEM)) return;
+        if (p.isInvisible()) return;
+        // ледяная корочка под ногами на воде (только картинка, без хитбокса)
+        if (discman.Skills.disc(p) == discman.Skills2.DIAMOND && p.world.getFluidState(
+                new net.minecraft.util.math.BlockPos(p.getX(), p.getY() - 0.1, p.getZ()))
+                .isIn(net.minecraft.tag.FluidTags.WATER)) {
+            Paint ice = new Paint(m, v);
+            ice.box(0, 1.52, 0, 1.3, 0.05, 1.3, 0xBFEFFF);
+            ice.box(0.55, 1.52, 0.35, 0.6, 0.04, 0.5, 0x8FD8FF);
+            ice.box(-0.5, 1.52, -0.45, 0.5, 0.04, 0.6, 0xE8FAFF);
+        }
+        if (!p.getMainHandStack().isOf(Discman.ITEM)) return;
         m.push();
         getContextModel().body.rotate(m);
         int shot = CineCamera.shotOf(p);
+        if (shot == discman.FxEntity.DIAMOND_STAGE || p.getVehicle() instanceof discman.GolemEntity) { m.pop(); return; }
         if (shot == discman.FxEntity.COPPER && CineCamera.time() < 50 || shot == discman.FxEntity.AMETHYST) {
             boolean high = shot == discman.FxEntity.COPPER; // меч вверх над головой или перед лицом
             m.translate(0, high ? -0.75 : -0.15, high ? -0.35 : -0.5);

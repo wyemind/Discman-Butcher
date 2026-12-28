@@ -56,7 +56,7 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
                 }
             }
             case FxEntity.COPPER, FxEntity.AMETHYST, FxEntity.GOLD -> stage(e, p, t, delta, here);
-            default -> {}
+            default -> Fx2.render(e, p, t, delta, here);
         }
         super.render(e, yaw, delta, m, v, light);
     }
