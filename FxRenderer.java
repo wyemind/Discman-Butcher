@@ -2,6 +2,7 @@ package discman.client;
 
 import discman.FxEntity;
 import discman.SolarDive;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.util.math.Vec3f;
 import software.bernie.geckolib3.renderers.geo.GeoEntityRenderer;
@@ -19,27 +20,37 @@ public class FxRenderer extends GeoEntityRenderer<FxEntity> {
 
     @Override
     public void render(FxEntity e, float yaw, float delta, MatrixStack m, VertexConsumerProvider v, int light) {
-        if (e.model() == null) return;
         float t = e.renderTick(delta);
         Paint p = new Paint(m, v);
         Vec3d here = lerped(e, delta);
+        Vec3d camera = MinecraftClient.getInstance().gameRenderer.getCamera().getPos().subtract(here);
         switch (e.kind()) {
+            case FxEntity.ORB -> AbilityLight.lightningBall(p, Vec3d.ZERO, camera, 1.29, t);
+            case FxEntity.BREATH -> AbilityLight.breath(p, Vec3d.fromPolar(e.aimPitch(), e.aimYaw()), camera, 6.25, t);
             case FxEntity.BEAM, FxEntity.BIG_BEAM -> {
                 Vec3d dir = Vec3d.fromPolar(e.aimPitch(), e.aimYaw());
-                Vec3d from = dir.multiply(1.6), to = dir.multiply(e.length());
+                Vec3d from = dir.multiply(0.94), to = dir.multiply(e.length());
                 boolean big = e.kind() == FxEntity.BIG_BEAM;
-                p.beam(from, to, big ? 0.21 : 0.09, 0xFFFFFF, 0xD8C8FF);
+                AbilityLight.laser(p, from, to, camera, big ? 0.28 : 0.12, t);
             }
-            case FxEntity.COPPER, FxEntity.AMETHYST, FxEntity.GOLD -> stage(e, p, t, delta, here);
+            case FxEntity.COPPER, FxEntity.AMETHYST, FxEntity.GOLD -> stage(e, p, t, delta, here, camera);
             case FxEntity.EMERALD_STAGE, FxEntity.LAPIS_STAGE, FxEntity.DIAMOND_STAGE, FxEntity.NETHER_STAGE ->
-                    Fx2.stage(e, p, t);
+                    Fx2.stage(e, p, t, camera);
             case FxEntity.MIDAS_HAND -> {
-                if (t > 12 && t < 115) {
-                    double grow = MathHelper.clamp(t / 30.0, 0, 1);
-                    Vec3d cloud = new Vec3d(0, 18, 0);
-                    p.ring(cloud, 4.5 * grow, 0.13, 0.1, t * 0.018, 0xFFF4BB, 220);
-                    p.ring(cloud.add(0, 0.34, 0), 5.6 * grow, 0.045, 0.12, -t * 0.021, 0xFFD676, 180);
-                    p.rays(cloud, 12, 14 * grow, 0.46, 0xFFE7AA, t);
+                if (t > 3 && t < 115) {
+                    double grow = MathHelper.clamp((t - 3) / 27.0, 0, 1);
+                    double fade = MathHelper.clamp((115 - t) / 17.0, 0, 1);
+                    Vec3d cloud = new Vec3d(0, 17.7, 0);
+                    for (int i = 0; i < 9; i++) {
+                        double angle = i * Math.PI * 2 / 9 + t * 0.006;
+                        double radius = (4.5 - grow * 1.8) * (0.8 + (i % 3) * 0.12);
+                        Vec3d billow = cloud.add(Math.cos(angle) * radius, (i % 3) * 0.37, Math.sin(angle) * radius);
+                        double size = (0.8 + i % 4 * 0.25) * grow;
+                        p.ball(billow, size * 1.6, size * 0.62, size * 1.34,
+                                i % 2 == 0 ? 0xFFF9E5 : 0xF5D49D, (int) (192 * fade), false);
+                    }
+                    p.ring(cloud.add(0, 1.4, 0), 4.5 * grow, 0.08, 0.1, t * 0.018, 0xFFF4BB, (int) (220 * fade));
+                    p.rays(cloud, 9, 14 * grow, 0.36, 0xFFE7AA, t);
                 }
                 if (t >= 75) p.ring(new Vec3d(0, 0.24, 0), 0.4 + (t - 75) * 0.32,
                         0.16, 0, 0, 0xFFE14D, (int) Math.max(0, 220 - (t - 75) * 5));
@@ -47,13 +58,13 @@ public class FxRenderer extends GeoEntityRenderer<FxEntity> {
             default -> { }
         }
         p.flush();
-        renderModel(e, yaw, delta, t, m, v, light);
+        if (e.model() != null) renderModel(e, yaw, delta, t, m, v, light);
     }
 
     private void renderModel(FxEntity e, float entityYaw, float delta, float t, MatrixStack m,
                              VertexConsumerProvider buffers, int light) {
         int kind = e.kind();
-        if ((kind == FxEntity.COPPER && t >= 52) || (kind == FxEntity.NETHER_STAGE && t >= SolarDive.IMPACT)) return;
+        if (kind == FxEntity.NETHER_STAGE && t >= SolarDive.IMPACT) return;
         float facing = kind == FxEntity.CREEPER ? entityYaw : e.aimYaw();
         if (kind == FxEntity.GOLD) {
             Entity hero = e.world.getEntityById(e.ownerId());
@@ -66,14 +77,8 @@ public class FxRenderer extends GeoEntityRenderer<FxEntity> {
             m.translate(center.x, center.y, center.z);
         }
         m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(-facing));
-        if (kind == FxEntity.SHARD || kind == FxEntity.BREATH || kind == FxEntity.MAGMA_TRAIL
-                || kind == FxEntity.BEAM || kind == FxEntity.BIG_BEAM)
+        if (kind == FxEntity.SHARD || kind == FxEntity.MAGMA_TRAIL)
             m.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(e.aimPitch()));
-        if (kind == FxEntity.BEAM || kind == FxEntity.BIG_BEAM) {
-            m.translate(0, 0, 1.6);
-            float width = kind == FxEntity.BIG_BEAM ? 1.7f : 0.8f;
-            m.scale(width, width, Math.max(0.01f, e.length() - 1.6f));
-        }
         if (kind == FxEntity.MAGMA_TRAIL || kind == FxEntity.COPPER_DASH)
             m.scale(1, 1, Math.max(0.01f, e.length()) + 0.025f);
         if (kind == FxEntity.MAGMA_TRAIL) {
@@ -93,7 +98,7 @@ public class FxRenderer extends GeoEntityRenderer<FxEntity> {
         // Ориентация модели задаётся направлением способности.
     }
 
-    private void stage(FxEntity e, Paint p, float t, float delta, Vec3d here) {
+    private void stage(FxEntity e, Paint p, float t, float delta, Vec3d here, Vec3d camera) {
         int kind = e.kind();
         if (kind == FxEntity.COPPER) p.sky(42, 0x394F67, 0x070E24);
         else if (kind == FxEntity.AMETHYST) p.sky(42, 0x69458E, 0x090621);
@@ -155,7 +160,7 @@ public class FxRenderer extends GeoEntityRenderer<FxEntity> {
         if (kind == FxEntity.COPPER && t < 52) {
             Vec3d top = h.add(0, 4.2, 0);
             double s = 0.25 + Math.min(1, t / 45) * 1.25;
-            p.halo(top, s * 2.45, 0x58B7FF, 85);
+            AbilityLight.lightningBall(p, top, camera, s, t);
             for (int i = 0; i < 5; i++) {
                 double a = i * 1.26 + t * 0.15;
                 Models.bolt(p, top.add(Math.cos(a) * 7, 4 + Math.sin(a * 2) * 2, Math.sin(a) * 7), top, (int) t * 5 + i, 0.09);
@@ -183,7 +188,7 @@ public class FxRenderer extends GeoEntityRenderer<FxEntity> {
                 p.ball(meet, s, s, s, 0xFFFFFF, 255, true);
                 p.halo(meet, s * 2.4, 0xB070FF, 70);
                 for (int i = 0; i < 2; i++) p.ring(meet, s * 2.2, 0.05, 1 + i * 1.3 + t * 0.1, t * 0.13, rainbow(t * 0.05f + i * 0.5f, 0.6f), 230);
-                if (t > 72) p.beam(meet, meet.add(face.multiply((t - 72) * 1.6)), 0.55, 0xFFFFFF, 0xC8A8FF);
+                if (t > 72) AbilityLight.laser(p, meet, meet.add(face.multiply((t - 72) * 1.6)), camera, 0.42, t);
             }
         }
     }

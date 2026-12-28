@@ -211,7 +211,7 @@ public final class Skills2 {
                 }
             }
             case FxEntity.LAPIS_STAGE -> { // палуба, акулы и шторм
-                Vec3d deck = c.start.add(0, 8, 0), foe = deck.add(look.multiply(5)), sea = c.start.add(look.multiply(13)).add(0, 3, 0);
+                Vec3d deck = c.start.add(0, 8, 0), foe = deck.add(look.multiply(5)), sea = c.start.add(look.multiply(13)).add(0, 4.4, 0);
                 Skills.move(p, deck, c.yaw);
                 Vec3d to = foe;
                 if (t > 90 && t <= 130) {

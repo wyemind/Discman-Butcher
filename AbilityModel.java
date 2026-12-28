@@ -5,9 +5,6 @@ import net.minecraft.util.Identifier;
 /** Пары ресурсов GeckoLib для видимых частей способностей. */
 public enum AbilityModel {
     LIGHTNING("lightning", false),
-    BALL_LIGHTNING("ball_lightning", true),
-    SPECTRAL_BEAM("spectral_beam", true),
-    COPPER_CHARGE("copper_charge", false),
     AMETHYST_FOCUS("amethyst_focus", false),
     GOLD_THRONE("gold_throne", false),
     MIDAS_HAND("midas_hand", false),
@@ -18,7 +15,6 @@ public enum AbilityModel {
     MAGMA_POOL("magma_pool", true),
     MAGMA_FORM("magma_form", true),
     MAGMA_CURRENT("magma_current", true),
-    FIRE_BREATH("fire_breath", true),
     EMERALD_SIGIL("emerald_sigil", true),
     STORM_SHIP("storm_ship", false),
     ICE_PALACE("ice_palace", false),
@@ -41,9 +37,6 @@ public enum AbilityModel {
     public static AbilityModel of(int kind) {
         return switch (kind) {
             case FxEntity.BOLT -> LIGHTNING;
-            case FxEntity.ORB -> BALL_LIGHTNING;
-            case FxEntity.BEAM, FxEntity.BIG_BEAM -> SPECTRAL_BEAM;
-            case FxEntity.COPPER -> COPPER_CHARGE;
             case FxEntity.AMETHYST -> AMETHYST_FOCUS;
             case FxEntity.GOLD -> GOLD_THRONE;
             case FxEntity.MIDAS_HAND -> MIDAS_HAND;
@@ -54,7 +47,6 @@ public enum AbilityModel {
             case FxEntity.PUDDLE -> MAGMA_POOL;
             case FxEntity.MAGMA -> MAGMA_FORM;
             case FxEntity.MAGMA_TRAIL -> MAGMA_CURRENT;
-            case FxEntity.BREATH -> FIRE_BREATH;
             case FxEntity.EMERALD_STAGE -> EMERALD_SIGIL;
             case FxEntity.LAPIS_STAGE -> STORM_SHIP;
             case FxEntity.DIAMOND_STAGE -> ICE_PALACE;

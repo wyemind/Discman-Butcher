@@ -117,7 +117,7 @@ public final class CineCamera {
             }
         } else if (shot == FxEntity.LAPIS_STAGE) {
             // Сервер поднимает героя на восемь блоков над началом сцены.
-            Vec3d sea = at.add(face.multiply(13)).add(0, -5, 0);
+            Vec3d sea = at.add(face.multiply(13)).add(0, -3.60, 0);
             if (t < 90) {
                 part = 0;
                 want = at.add(side.multiply(7)).add(face.multiply(3)).add(0, 3.2, 0);
@@ -128,8 +128,8 @@ public final class CineCamera {
                 to = foe == null ? sea : lerped(foe, delta);
             } else {
                 part = 2;
-                want = sea.add(side.multiply(9)).add(face.multiply(3)).add(0, 3.2, 0);
-                to = sea.add(0, 0.7, 0);
+                want = sea.add(side.multiply(7.7)).add(face.multiply(2.4)).add(0, 2.8, 0);
+                to = sea.add(0, 0.26, 0);
             }
         } else if (shot >= FxEntity.EMERALD_STAGE) {
             Vec3d f = foe != null ? lerped(foe, delta) : at.add(face.multiply(3));

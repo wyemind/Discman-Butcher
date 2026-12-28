@@ -5,10 +5,11 @@ import discman.SolarDive;
 import java.util.Random;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.Vec3f;
 
 /** Эффекты лазурита, изумруда, алмаза и незерита. */
 final class Fx2 {
-    static void stage(FxEntity e, Paint p, float t) {
+    static void stage(FxEntity e, Paint p, float t, Vec3d camera) {
         int kind = e.kind();
         Vec3d look = Vec3d.fromPolar(0, e.aimYaw());
         if (kind == FxEntity.EMERALD_STAGE) p.sky(42, 0x3A9A5A, 0x06241A);
@@ -42,11 +43,16 @@ final class Fx2 {
             for (int i = 0; i < 3; i++) p.ring(look.multiply(3).add(0, 0.6 + i * 1.1, 0), 2.2 - i * 0.2, 0.025, 0.15, t * (0.08 + i * 0.03), 0xCFFFE0, 140);
         } else if (kind == FxEntity.LAPIS_STAGE) {
             Models.sea(p, 4, t);
-            Vec3d fall = look.multiply(13).add(0, 3, 0);
-            if (t > 130 && t < 183) {
-                double wave = Math.max(0.15, (t - 138) * 0.20);
-                p.ring(fall.add(0, 1.03, 0), wave, 0.13, 0, 0, 0xB9F5FF, 210);
-                p.ring(fall.add(0, 1.05, 0), wave * 0.7, 0.07, 0, 0, 0x71BDFF, 170);
+            p.m.push();
+            p.m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(-e.aimYaw()));
+            p.m.translate(0, 8, 0);
+            Models.hull(p);
+            p.m.pop();
+            Vec3d fall = look.multiply(13).add(0, 4.23, 0);
+            if (t >= 139 && t < 177) {
+                double wave = Math.max(0.15, (t - 139) * 0.16);
+                p.ring(fall.add(0, 0.17, 0), wave, 0.13, 0, 0, 0xB9F5FF, 210);
+                p.ring(fall.add(0, 0.19, 0), wave * 0.7, 0.07, 0, 0, 0x71BDFF, 170);
             }
             for (int i = 0; i < 220; i++) { // косой ливень
                 Vec3d c = new Vec3d(r.nextGaussian() * 11, 24 - (t * 0.9 + i * 1.7) % 22, r.nextGaussian() * 11);
@@ -54,6 +60,7 @@ final class Fx2 {
             }
             if ((int) t % 50 < 6) Models.bolt(p, new Vec3d(-22, 34, 16), new Vec3d(-16, 3, 22), (int) t / 3, 0.35);
         } else if (kind == FxEntity.DIAMOND_STAGE) {
+            IcePrison.render(p, look.multiply(5), camera, t);
             for (int x = -6; x < 6; x++) for (int z = -6; z < 6; z++) p.glow(new Vec3d(x * 3, 0.02, z * 3),
                     new Vec3d(x * 3 + 3, 0.02, z * 3), new Vec3d(x * 3 + 3, 0.02, z * 3 + 3), new Vec3d(x * 3, 0.02, z * 3 + 3),
                     (x + z) % 2 == 0 ? 0xC8EEFF : 0x8ACBEC, 200);
