@@ -12,7 +12,6 @@ import net.minecraft.screen.PlayerScreenHandler;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.Vec3f;
 
 public class FxRenderer extends EntityRenderer<FxEntity> {
     public FxRenderer(EntityRendererFactory.Context ctx) { super(ctx); }
@@ -23,37 +22,29 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
         Paint p = new Paint(m, v);
         Vec3d here = lerped(e, delta);
         switch (e.kind()) {
-            case FxEntity.BOLT -> bolt(p, Vec3d.ZERO, new Vec3d(0, 12, 0), e.age + e.getId(), 0.16);
-            case FxEntity.ORB -> { // шар 3x3: ядро, оболочки и разряды
-                for (int i = 0; i < 3; i++) {
-                    m.push();
-                    m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(t * (17 + i * 9)));
-                    m.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(t * (11 + i * 7) + i * 30));
-                    double s = 1.3 - i * 0.3;
-                    p.box(0, 0, 0, s, s, s, i == 2 ? 0xFFFFFF : i == 1 ? 0x9FE8FF : 0x3A8CFF);
-                    m.pop();
-                }
-                Random r = new Random(e.age * 31L);
-                for (int i = 0; i < 9; i++) bolt(p, Vec3d.ZERO,
-                        new Vec3d(r.nextGaussian(), r.nextGaussian(), r.nextGaussian()).normalize().multiply(1.6), e.age * 7 + i, 0.07);
+            case FxEntity.BOLT -> {
+                Models.bolt(p, Vec3d.ZERO, new Vec3d(0, 14, 0), e.age + e.getId(), 0.2);
+                p.ball(Vec3d.ZERO, 1.1, 0.12, 1.1, 0x8FD8FF, 110, true);
             }
+            case FxEntity.ORB -> Models.orb(p, Vec3d.ZERO, 1.5, t);
             case FxEntity.BEAM, FxEntity.BIG_BEAM -> {
                 Vec3d dir = Vec3d.fromPolar(e.aimPitch(), e.aimYaw());
                 Vec3d from = dir.multiply(1.6), to = dir.multiply(e.length());
                 boolean big = e.kind() == FxEntity.BIG_BEAM;
-                double w = (big ? 0.55 : 0.2) * (1 + 0.15 * MathHelper.sin(t * 2.2f));
-                p.link(from, to, w, 0xFFFFFF);
-                for (int i = 0; i < (big ? 6 : 3); i++) { // радужные нити вокруг
+                double w = (big ? 0.5 : 0.2) * (1 + 0.1 * MathHelper.sin(t * 2.2f));
+                p.beam(from, to, w, 0xFFFFFF, 0xD8C8FF);
+                Vec3d side = dir.crossProduct(new Vec3d(0, 1, 0)).normalize(), up = side.crossProduct(dir);
+                for (int i = 0; i < (big ? 6 : 3); i++) {
                     Vec3d last = from;
-                    for (int k = 1; k <= 24; k++) {
-                        double a = k * 0.9 - t * 0.7 + i * Math.PI * 2 / (big ? 6 : 3), radius = w * 1.1;
-                        Vec3d side = dir.crossProduct(new Vec3d(0, 1, 0)).normalize(), up = side.crossProduct(dir);
-                        Vec3d next = from.add(to.subtract(from).multiply(k / 24.0))
-                                .add(side.multiply(Math.cos(a) * radius)).add(up.multiply(Math.sin(a) * radius));
-                        p.link(last, next, w * 0.16, rainbow(k / 24f + i / 6f + t * 0.03f, 0.55f));
+                    for (int k = 1; k <= 30; k++) {
+                        double a = k * 0.7 - t * 0.8 + i * Math.PI * 2 / (big ? 6 : 3), r = w * 1.6;
+                        Vec3d next = from.add(to.subtract(from).multiply(k / 30.0))
+                                .add(side.multiply(Math.cos(a) * r)).add(up.multiply(Math.sin(a) * r));
+                        p.tube(last, next, w * 0.09, w * 0.09, 4, rainbow(k / 30f + i / 6f + t * 0.03f, 0.55f), 235, true);
                         last = next;
                     }
                 }
+                p.ball(from, w * 1.8, w * 1.8, w * 1.8, 0xFFFFFF, 90, true);
             }
             case FxEntity.COPPER, FxEntity.AMETHYST, FxEntity.GOLD -> stage(e, p, t, delta, here);
             default -> Fx2.render(e, p, t, delta, here);
@@ -61,125 +52,130 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
         super.render(e, yaw, delta, m, v, light);
     }
 
-    /** Декорации ульты: свой фон у каждого диска. */
     private void stage(FxEntity e, Paint p, float t, float delta, Vec3d here) {
-        MatrixStack m = p.m;
         int kind = e.kind();
-        int sky = kind == FxEntity.COPPER ? 0x10182E : kind == FxEntity.AMETHYST ? 0x1A0B2E : 0x5A3A08;
-        // сплошная сфера вокруг
-        double radius = 40;
-        for (int lat = -30; lat <= 75; lat += 15) for (int i = 0; i < 24; i++) {
-            double ring = 2 * Math.PI * radius * Math.cos(Math.toRadians(Math.max(0, Math.abs(lat) - 8))) / 24;
-            m.push();
-            m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(i * 15));
-            m.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(-lat));
-            float k = 1.25f - (lat + 30) / 140f + (i % 2) * 0.04f;
-            p.box(0, 0, radius + (i % 2) * 0.06, ring * 1.2, radius * 0.31, 0.1, Paint.shade(sky, k));
-            m.pop();
-        }
-        p.box(0, radius * 0.98, 0, radius * 0.6, 0.1, radius * 0.6, Paint.shade(sky, 0.6f));
+        if (kind == FxEntity.COPPER) p.sky(42, 0x3A4668, 0x080C1C);
+        else if (kind == FxEntity.AMETHYST) p.sky(42, 0x5A2A8A, 0x0C0418);
+        else p.sky(42, 0xF2B84A, 0x5A2E06);
         Random r = new Random(e.getId());
-        for (int i = 0; i < 28; i++) { // украшения фона
-            double a = r.nextDouble() * Math.PI * 2, high = 3 + r.nextDouble() * 18, far = 30 + r.nextDouble() * 6;
+        for (int i = 0; i < 26; i++) {
+            double a = r.nextDouble() * Math.PI * 2, far = 26 + r.nextDouble() * 9, high = 3 + r.nextDouble() * 16;
             Vec3d at = new Vec3d(Math.cos(a) * far, high, Math.sin(a) * far);
-            if (kind == FxEntity.COPPER) { // тучи и вспышки молний
-                p.box(at.x, at.y + 8, at.z, 6 + r.nextInt(4), 1.6, 4, 0x2A3350);
-                if (((int) t + i * 7) % 40 < 5) bolt(p, at.add(0, 7, 0), at.add(0, -6, 0), i + (int) t / 3, 0.3);
-            } else if (kind == FxEntity.AMETHYST) { // парящие кристаллы
-                double bob = Math.sin(t * 0.06 + i) * 1.2;
-                m.push();
-                m.translate(at.x, at.y + bob, at.z);
-                m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(t * 2 + i * 40));
-                m.multiply(Vec3f.POSITIVE_Z.getDegreesQuaternion(45));
-                p.box(0, 0, 0, 1.4, 1.4, 1.4, rainbow(i / 28f + t * 0.004f, 0.45f));
-                p.box(0, 0, 0, 0.7, 3.2, 0.7, 0xC89BFF);
-                m.pop();
-            } else { // золотые колонны, лучи и падающие монеты
-                p.box(at.x, 6, at.z, 1.6, 16, 1.6, 0xB8860B);
-                p.box(at.x, 14.3, at.z, 2.6, 0.7, 2.6, 0xFFD23C);
-                double fall = (t * 0.35 + i * 3) % 22;
-                p.box(at.x * 0.7, 22 - fall, at.z * 0.7, 0.7, 0.7, 0.12, 0xFFE14D);
+            if (kind == FxEntity.COPPER) {
+                for (int k = 0; k < 4; k++) p.ball(at.add((k - 1.5) * 2.2, 8 + (k % 2), 0), 2.6, 1.3, 2.0, 0x39425E, 235, false);
+                if (((int) t + i * 7) % 40 < 5) Models.bolt(p, at.add(0, 7, 0), at.add(0, -high, 0), i + (int) t / 3, 0.25);
+            } else if (kind == FxEntity.AMETHYST) {
+                Vec3d c = at.add(0, Math.sin(t * 0.05 + i) * 1.2, 0);
+                double lean = Math.sin(i * 2.1) * 0.8;
+                p.crystal(c, c.add(lean, 3.2, 0), 0.6, 0xA45CE8, 220);
+                p.crystal(c, c.add(-lean, -2.0, 0), 0.6, 0x7A3CC0, 220);
+                p.ball(c, 1.6, 1.6, 1.6, rainbow(i / 26f + t * 0.004f, 0.5f), 35, true);
+            } else { // колоннада и монеты
+                Vec3d base = new Vec3d(at.x, -1, at.z);
+                p.tube(base, base.add(0, 1, 0), 1.6, 1.4, 10, 0xB8860B, 255, false);
+                p.tube(base.add(0, 1, 0), base.add(0, 13, 0), 0.95, 0.8, 10, 0xE8B830, 255, false);
+                p.tube(base.add(0, 13, 0), base.add(0, 14, 0), 0.85, 1.6, 10, 0xFFD23C, 255, false);
+                p.ball(base.add(0, 15, 0), 0.8, 0.8, 0.8, 0xFFF0A0, 255, true);
+                double fall = (t * 0.3 + i * 3) % 22;
+                Vec3d coin = new Vec3d(at.x * 0.55, 22 - fall, at.z * 0.55);
+                double spin = t * 0.3 + i;
+                Vec3d axis = new Vec3d(Math.cos(spin), 0, Math.sin(spin)).multiply(0.07);
+                p.tube(coin.subtract(axis), coin.add(axis), 0.5, 0.5, 14, 0xFFD23C, 255, false);
+                p.tube(coin.subtract(axis.multiply(1.3)), coin.add(axis.multiply(1.3)), 0.28, 0.28, 10, 0xC8920E, 255, false);
             }
         }
         Entity hero = e.world.getEntityById(e.ownerId());
         Vec3d h = hero == null ? Vec3d.ZERO : lerped(hero, delta).subtract(here);
-        if (kind == FxEntity.COPPER && t < 52) { // сбор молний в шар над мечом
-            Vec3d top = h.add(0, 4.1, 0);
-            double s = 0.2 + Math.min(1, t / 45) * 1.4;
-            p.box(top.x, top.y, top.z, s, s, s, 0xCFF4FF);
-            p.box(top.x, top.y, top.z, s * 1.35, s * 0.5, s * 0.5, 0x3A8CFF);
-            p.box(top.x, top.y, top.z, s * 0.5, s * 0.5, s * 1.35, 0x3A8CFF);
-            for (int i = 0; i < 6; i++) {
-                double a = i * 1.05 + t * 0.2;
-                bolt(p, top.add(Math.cos(a) * 5, 2 + Math.sin(a * 2) * 2, Math.sin(a) * 5), top, (int) t * 5 + i, 0.08);
+        if (kind == FxEntity.COPPER && t < 52) {
+            Vec3d top = h.add(0, 4.2, 0);
+            double s = 0.25 + Math.min(1, t / 45) * 1.25;
+            Models.orb(p, top, s, t);
+            for (int i = 0; i < 5; i++) {
+                double a = i * 1.26 + t * 0.15;
+                Models.bolt(p, top.add(Math.cos(a) * 7, 4 + Math.sin(a * 2) * 2, Math.sin(a) * 7), top, (int) t * 5 + i, 0.09);
             }
-        } else if (kind == FxEntity.AMETHYST) { // семь лучей сходятся в один
-            Vec3d face = Vec3d.fromPolar(0, e.aimYaw());
+            p.ring(h.add(0, 0.1, 0), 2.2 - (t % 12) * 0.15, 0.05, 0, t * 0.1, 0x6FC3FF, 220);
+        } else if (kind == FxEntity.AMETHYST) {
+            Vec3d face = Vec3d.fromPolar(0, e.aimYaw()), side = new Vec3d(-face.z, 0, face.x);
             Vec3d blade = h.add(face.multiply(0.6)).add(0, 1.7, 0), meet = blade.add(face.multiply(6)).add(0, 1.5, 0);
             float grow = MathHelper.clamp((t - 20) / 30f, 0, 1);
-            Vec3d side = new Vec3d(-face.z, 0, face.x);
-            for (int i = 0; i < 7; i++) {
+            p.ring(h.add(0, 0.1, 0), 2, 0.06, 0, t * 0.05, 0xC89BFF, 230);
+            p.ring(h.add(0, 0.1, 0), 3, 0.04, 0, -t * 0.05, 0xFFFFFF, 160);
+            if (grow > 0) for (int i = 0; i < 7; i++) {
                 double a = i * Math.PI * 2 / 7 + t * 0.03;
                 Vec3d bend = blade.add(face.multiply(2.5)).add(side.multiply(Math.cos(a) * 4)).add(0, Math.sin(a) * 3 + 1, 0);
-                Vec3d mid = blade.add(bend.subtract(blade).multiply(grow));
-                p.link(blade, mid, 0.14, rainbow(i / 7f, 0.95f));
-                if (t > 45) p.link(mid, mid.add(meet.subtract(mid).multiply(MathHelper.clamp((t - 45) / 20f, 0, 1))), 0.14,
-                        rainbow(i / 7f, 0.95f));
+                Vec3d last = blade;
+                for (int k = 1; k <= 16; k++) { // изогнутый луч
+                    double u = k / 16.0 * MathHelper.clamp((t - 20) / 45f, 0, 1);
+                    Vec3d q = blade.multiply((1 - u) * (1 - u)).add(bend.multiply(2 * u * (1 - u))).add(meet.multiply(u * u));
+                    p.beam(last, q, 0.09, 0xFFFFFF, rainbow(i / 7f, 0.95f));
+                    last = q;
+                }
             }
             if (t > 62) {
-                double s = Math.min(1.6, (t - 62) * 0.08);
-                p.box(meet.x, meet.y, meet.z, s, s, s, 0xFFFFFF);
-                if (t > 72) p.link(meet, meet.add(face.multiply((t - 72) * 1.6)), 0.8, 0xFFFFFF);
+                double s = Math.min(0.9, (t - 62) * 0.05);
+                p.ball(meet, s, s, s, 0xFFFFFF, 255, true);
+                p.ball(meet, s * 1.8, s * 1.8, s * 1.8, 0xD8B8FF, 80, true);
+                for (int i = 0; i < 2; i++) p.ring(meet, s * 2.2, 0.05, 1 + i * 1.3 + t * 0.1, t * 0.13, rainbow(t * 0.05f + i * 0.5f, 0.6f), 230);
+                if (t > 72) p.beam(meet, meet.add(face.multiply((t - 72) * 1.6)), 0.55, 0xFFFFFF, 0xC8A8FF);
             }
         } else if (kind == FxEntity.GOLD) {
-            double rise = Math.min(6, t / 10.0); // башня под ногами
-            for (int i = 0; i < rise * 2; i++) {
-                double y = rise - i * 0.5 - 0.3, w = 1.6 + i * 0.16;
-                p.box(0, y, 0, w, 0.48, w, i % 2 == 0 ? 0xFFD23C : 0xD9A41E);
+            double rise = Math.min(6, t / 10.0);
+            for (int i = 0; i < 6; i++) { // восьмигранная башня
+                double top = rise - i, bottom = Math.max(-1, top - 1);
+                if (top <= -1) break;
+                double w = 1.1 + i * 0.22;
+                p.tube(new Vec3d(0, bottom, 0), new Vec3d(0, top - 0.14, 0), w, w * 0.94, 8, i % 2 == 0 ? 0xE8B020 : 0xC8900C, 255, false);
+                p.tube(new Vec3d(0, top - 0.14, 0), new Vec3d(0, top, 0), w * 1.08, w * 1.08, 8, 0xFFE060, 255, false);
+                for (int k = 0; k < 8; k++) {
+                    double a = (k + 0.5) * Math.PI / 4;
+                    p.ball(new Vec3d(Math.cos(a) * w * 0.9, bottom + 0.45, Math.sin(a) * w * 0.9), 0.1, 0.16, 0.1,
+                            k % 2 == 0 ? 0xE0204A : 0x30B0FF, 255, true);
+                }
             }
-            if (t > 40) { // трон
-                Vec3d back = Vec3d.fromPolar(0, hero == null ? 0 : hero.getYaw()).multiply(-0.6);
-                p.box(back.x, rise + 1.3, back.z, 0.9, 2.6, 0.3, 0xFFD23C);
-                p.box(back.x, rise + 2.8, back.z, 0.35, 0.5, 0.35, 0xE0204A);
+            if (t > 40) {
+                Vec3d fwd = Vec3d.fromPolar(0, hero == null ? 0 : hero.getYaw()), side = new Vec3d(-fwd.z, 0, fwd.x);
+                Vec3d back = fwd.multiply(-0.55);
+                p.tube(back.add(0, rise, 0), back.add(0, rise + 2.4, 0), 0.55, 0.45, 6, 0xF0BC28, 255, false);
+                p.ball(back.add(0, rise + 1.5, 0).add(fwd.multiply(0.3)), 0.32, 0.6, 0.32, 0xA01030, 255, false);
+                p.ball(back.add(0, rise + 2.75, 0), 0.22, 0.22, 0.22, 0xFF3060, 255, true);
                 for (int s : new int[]{-1, 1}) {
-                    Vec3d side = new Vec3d(-back.z, 0, back.x).normalize().multiply(s * 0.62);
-                    p.box(side.x, rise + 0.55, side.z, 0.28, 0.55, 0.28, 0xB8860B);
-                    p.box(back.x + side.x, rise + 2.6, back.z + side.z, 0.22, 0.5, 0.22, 0xFFE873);
+                    Vec3d arm = side.multiply(s * 0.62);
+                    p.tube(arm.add(0, rise, 0), arm.add(0, rise + 0.65, 0), 0.13, 0.13, 8, 0xB8860B, 255, false);
+                    p.tube(back.add(arm).add(0, rise + 0.7, 0), arm.add(fwd.multiply(0.5)).add(0, rise + 0.7, 0), 0.12, 0.12, 8, 0xFFD23C, 255, false);
+                    p.crystal(back.add(arm).add(0, rise + 2.0, 0), back.add(arm.multiply(1.5)).add(0, rise + 3.2, 0), 0.14, 0xFFE060, 255);
                 }
             }
             Entity foe = e.world.getEntityById(e.targetId());
-            if (foe != null && t > 95) { // одинокое облако и кулак
-                Vec3d f = lerped(foe, delta).subtract(here);
-                double grow = Math.min(1, (t - 95) / 30.0), sky2 = f.y + 16;
-                for (int i = 0; i < 9; i++) p.box(f.x + Math.cos(i * 0.7) * 3.2 * grow, sky2 + (i % 3) * 0.6,
-                        f.z + Math.sin(i * 0.7) * 2.4 * grow, 3.6 * grow, 1.8 * grow, 3 * grow, i % 2 == 0 ? 0xFFF3C4 : 0xE8D28A);
-                if (t > 130) {
-                    double k = MathHelper.clamp((t - 130) / 40.0, 0, 1), y = f.y + 15 - 13 * k * k * k;
-                    p.box(f.x, y + 3.6, f.z, 1.8, 4, 1.8, 0xD9A41E);            // рука
-                    p.box(f.x, y + 1.9, f.z, 2.6, 0.5, 2.6, 0xFFE873);          // наруч
-                    p.box(f.x, y, f.z, 3.6, 3, 3, 0xFFD23C);                    // кулак
-                    for (int i = 0; i < 4; i++) p.box(f.x - 1.32 + i * 0.88, y - 1.55, f.z + 0.3, 0.78, 0.9, 2.5, 0xFFC61A);
-                    p.box(f.x + 2.0, y - 0.3, f.z + 0.6, 0.8, 1.9, 1.2, 0xF0B410);
+            if (foe == null || t <= 95) return;
+            Vec3d f = lerped(foe, delta).subtract(here);
+            double grow = Math.min(1, (t - 95) / 30.0), sky = f.y + 16;
+            for (int i = 0; i < 11; i++) p.ball(new Vec3d(f.x + Math.cos(i * 0.57) * 3.4 * grow * (i % 3) / 2,
+                    sky + (i % 3) * 0.7, f.z + Math.sin(i * 0.57) * 2.8 * grow * (i % 3) / 2),
+                    2.2 * grow, 1.4 * grow, 2.0 * grow, i % 2 == 0 ? 0xFFF0C0 : 0xF2D27A, 245, false);
+            if (t > 130) {
+                double k = MathHelper.clamp((t - 130) / 40.0, 0, 1);
+                Vec3d c = new Vec3d(f.x, f.y + 15 - 13 * k * k * k, f.z);
+                p.tube(c.add(0, 1.6, 0), c.add(0, 7, 0), 1.0, 1.35, 12, 0xE0AC1C, 255, false);      // предплечье
+                p.tube(c.add(0, 1.5, 0), c.add(0, 2.4, 0), 1.35, 1.35, 12, 0xFFE060, 255, false);   // наруч
+                p.ball(c.add(0, 0.4, 0), 1.9, 1.5, 1.4, 0xFFCE30, 255, false);                       // ладонь
+                for (int i = 0; i < 4; i++) {                                                        // пальцы
+                    double x = -1.35 + i * 0.9;
+                    p.ball(c.add(x, -0.5, 0.95), 0.47, 0.6, 0.55, 0xFFD848, 255, false);
+                    p.tube(c.add(x, -0.6, 0.95), c.add(x, -1.3, 0.1), 0.42, 0.38, 8, 0xF0B818, 255, false);
+                    p.ball(c.add(x, -1.3, 0.1), 0.38, 0.38, 0.38, 0xE8AC10, 255, false);
                 }
-                if (t > 170) for (int i = 0; i < 20; i++) { // кольцо удара
-                    double a = i * Math.PI / 10, d = Math.min(6, (t - 170) * 0.4);
-                    p.box(f.x + Math.cos(a) * d, f.y + 0.3, f.z + Math.sin(a) * d, 0.9, 0.5, 0.9, 0xFFE14D);
-                }
+                p.tube(c.add(1.7, 0.6, 0.3), c.add(1.2, -0.7, 1.4), 0.6, 0.45, 8, 0xF0B818, 255, false); // большой палец
+                p.ball(c, 3.2, 3.2, 3.2, 0xFFE060, 35, true);
+            }
+            if (t > 170) {
+                double d = Math.min(6.5, (t - 170) * 0.45);
+                p.ring(f.add(0, 0.3, 0), d, 0.3, 0, 0, 0xFFE14D, 235);
+                p.ring(f.add(0, 0.8, 0), d * 0.7, 0.15, 0, 0, 0xFFFFFF, 180);
             }
         }
     }
 
-    private static void bolt(Paint p, Vec3d from, Vec3d to, int seed, double width) {
-        Random r = new Random(seed * 341873L);
-        Vec3d last = from;
-        double jitter = to.subtract(from).length() * 0.07;
-        for (int i = 1; i <= 8; i++) {
-            Vec3d next = from.add(to.subtract(from).multiply(i / 8.0));
-            if (i < 8) next = next.add(r.nextGaussian() * jitter, r.nextGaussian() * jitter, r.nextGaussian() * jitter);
-            p.link(last, next, width, i % 2 == 0 ? 0xDDF6FF : 0x6FC3FF);
-            last = next;
-        }
-    }
     private static int rainbow(float hue, float saturation) {
         return MathHelper.hsvToRgb((hue - MathHelper.floor(hue)) * 0.999f, saturation, 1f);
     }

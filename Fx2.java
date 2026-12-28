@@ -8,223 +8,217 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.Vec3f;
 
-/** Модели эффектов лазурита, изумруда, алмаза и незерита. */
+/** Эффекты лазурита, изумруда, алмаза и незерита. */
 final class Fx2 {
-    private static void dome(Paint p, int sky) {
-        MatrixStack m = p.m;
-        for (int lat = -30; lat <= 75; lat += 15) for (int i = 0; i < 24; i++) {
-            double ring = 2 * Math.PI * 40 * Math.cos(Math.toRadians(Math.max(0, Math.abs(lat) - 8))) / 24;
-            m.push();
-            m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(i * 15));
-            m.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(-lat));
-            p.box(0, 0, 40 + (i % 2) * 0.06, ring * 1.2, 12.4, 0.1, Paint.shade(sky, 1.25f - (lat + 30) / 140f + (i % 2) * 0.04f));
-            m.pop();
-        }
-        p.box(0, 39, 0, 24, 0.1, 24, Paint.shade(sky, 0.6f));
-    }
-    private static void crystal(Paint p, double x, double y, double z, double w, double h, int color, float lean) {
-        MatrixStack m = p.m;
-        m.push();
-        m.translate(x, y, z);
-        m.multiply(Vec3f.POSITIVE_Z.getDegreesQuaternion(lean));
-        p.box(0, h / 2, 0, w, h, w, color);
-        p.box(0, h + w * 0.25, 0, w * 0.6, w * 0.6, w * 0.6, 0xEFFFFF);
-        p.box(w * 0.55, h * 0.3, 0, w * 0.5, h * 0.55, w * 0.5, Paint.shade(color, 0.85f));
-        m.pop();
-    }
-
     static void render(FxEntity e, Paint p, float t, float delta, Vec3d here) {
-        MatrixStack m = p.m;
         int kind = e.kind();
         Vec3d look = Vec3d.fromPolar(e.aimPitch(), e.aimYaw()), side = new Vec3d(-look.z, 0, look.x);
-        if (kind == FxEntity.SLASH) { // водяной полумесяц 4 блока шириной
-            for (int i = -10; i <= 10; i++) {
-                double k = i / 10.0;
-                Vec3d c = side.multiply(k * 2.2).subtract(look.multiply(k * k * 1.3)).add(0, k * 0.35, 0);
-                double thick = 1 - k * k * 0.8;
-                p.box(c.x, c.y, c.z, 0.3, 0.7 * thick, 0.3, 0x2E8BFF);
-                Vec3d f = c.add(look.multiply(0.25));
-                p.box(f.x, f.y, f.z, 0.22, 0.25 * thick, 0.22, 0xDDF6FF);
-                if (i % 3 == 0) { Vec3d d = c.subtract(look.multiply(0.6 + (t % 4) * 0.2)); p.box(d.x, d.y, d.z, 0.14, 0.14, 0.14, 0x7FD4FF); }
+        if (kind == FxEntity.SLASH) { // водяной полумесяц лентой
+            for (int i = -14; i < 14; i++) {
+                Vec3d[] q = new Vec3d[2], in = new Vec3d[2];
+                for (int n = 0; n < 2; n++) {
+                    double k = (i + n) / 14.0;
+                    q[n] = side.multiply(k * 2.4).subtract(look.multiply(k * k * 1.4)).add(0, k * 0.35, 0);
+                    in[n] = q[n].subtract(look.multiply(1.1 * (1 - k * k)));
+                }
+                p.glow(q[0], q[1], in[1], in[0], 0x2E8BFF, 170);
+                p.tube(q[0], q[1], 0.09, 0.09, 6, 0xEFFBFF, 255, true);
+                p.glow(q[0].add(0, 0.3, 0), q[1].add(0, 0.3, 0), in[1], in[0], 0x7FD4FF, 80);
+                p.glow(q[0].add(0, -0.3, 0), q[1].add(0, -0.3, 0), in[1], in[0], 0x7FD4FF, 80);
+            }
+            for (int i = 0; i < 12; i++) {
+                Vec3d d = side.multiply(Math.sin(i * 7.1) * 2).subtract(look.multiply(0.8 + (t * 0.15 + i * 0.13) % 1.4))
+                        .add(0, Math.sin(i * 3.3 + t) * 0.4, 0);
+                p.ball(d, 0.07, 0.07, 0.07, 0xBFE8FF, 210, true);
             }
         } else if (kind == FxEntity.SHARD) {
-            p.link(look.multiply(-0.45), look.multiply(0.45), 0.14, 0x8FE8FF);
-            p.link(look.multiply(-0.2), look.multiply(0.6), 0.06, 0xFFFFFF);
-        } else if (kind == FxEntity.ICEWAVE) { // 5 рядов по 4 блока, растут к дальнему краю
+            p.tube(look.multiply(-0.1), look.multiply(0.6), 0.11, 0, 6, 0xBFF4FF, 240, true);
+            p.tube(look.multiply(-0.1), look.multiply(-0.45), 0.11, 0, 6, 0x5FC8FF, 240, true);
+            p.tube(look.multiply(-0.3), look.multiply(-1.3), 0.06, 0, 5, 0x8FE8FF, 90, true);
+        } else if (kind == FxEntity.ICEWAVE) {
             Random r = new Random(e.getId());
             for (int row = 0; row < 5; row++) {
                 double grow = MathHelper.clamp((t - row * 3) / 4.0, 0, 1) * MathHelper.clamp((50 - t) / 10.0, 0, 1);
-                if (grow <= 0) continue;
                 for (int i = 0; i < 4; i++) {
                     Vec3d c = look.multiply(row + 1.2).add(side.multiply(i - 1.5 + r.nextGaussian() * 0.2));
-                    crystal(p, c.x, 0, c.z, 0.45 + row * 0.07, (0.7 + row * 0.55 + r.nextDouble() * 0.4) * grow,
-                            i % 2 == 0 ? 0x6FD8FF : 0xA8EEFF, (float) (r.nextGaussian() * 12));
+                    double high = (0.8 + row * 0.6 + r.nextDouble() * 0.4) * grow;
+                    Vec3d lean = look.multiply(high * 0.25).add(side.multiply(r.nextGaussian() * 0.25));
+                    if (grow <= 0) continue;
+                    p.crystal(c, c.add(lean).add(0, high, 0), 0.22 + row * 0.04, i % 2 == 0 ? 0x6FD8FF : 0xA8EEFF, 225);
+                    p.crystal(c.add(side.multiply(0.3)), c.add(side.multiply(0.55)).add(0, high * 0.5, 0), 0.12, 0x8FE0FF, 225);
                 }
             }
-        } else if (kind == FxEntity.CREEPER) { // мини-крипер
-            double step = Math.sin(t * 0.9) * 0.08;
-            p.box(0, 0.42, 0, 0.3, 0.46, 0.18, 0x3FB54A);
-            p.box(0, 0.83, 0, 0.42, 0.4, 0.42, 0x54D860);
+        } else if (kind == FxEntity.CREEPER) { // крипер в пикселях
+            double step = Math.sin(t * 0.9) * 0.07;
             for (int s : new int[]{-1, 1}) {
-                p.box(s * 0.09, 0.9, 0.215, 0.09, 0.09, 0.02, 0x101510);
-                p.box(s * 0.09, 0.1 + s * step, 0.12, 0.14, 0.2, 0.14, 0x2E8A38);
-                p.box(s * 0.09, 0.1 - s * step, -0.12, 0.14, 0.2, 0.14, 0x2E8A38);
+                p.box(s * 0.1, 0.11 + s * step, 0.13, 0.17, 0.22, 0.16, 0x2E7A30);
+                p.box(s * 0.1, 0.11 - s * step, -0.13, 0.17, 0.22, 0.16, 0x2E7A30);
             }
-            p.box(0, 0.74, 0.215, 0.1, 0.14, 0.02, 0x101510);
+            p.box(0, 0.46, 0, 0.32, 0.48, 0.2, 0x46A83C);
+            p.box(0, 0.91, 0, 0.44, 0.42, 0.44, 0x54C048);
+            Random r = new Random(7);
+            for (int i = 0; i < 34; i++) { // пятна
+                double x = (r.nextInt(5) - 2) * 0.066, y = 0.27 + r.nextInt(7) * 0.064;
+                int c = r.nextBoolean() ? 0x2F8A2C : 0x7ADA66;
+                p.box(x, y, i % 2 == 0 ? 0.102 : -0.102, 0.062, 0.062, 0.006, c);
+            }
+            for (int s : new int[]{-1, 1}) p.box(s * 0.1, 0.98, 0.222, 0.11, 0.11, 0.01, 0x0A100A);
+            p.box(0, 0.87, 0.222, 0.1, 0.11, 0.01, 0x0A100A);
+            for (int s : new int[]{-1, 1}) p.box(s * 0.075, 0.8, 0.222, 0.07, 0.13, 0.01, 0x0A100A);
+            if (((int) t / 4) % 2 == 0) p.ball(new Vec3d(0, 0.6, 0), 0.45, 0.65, 0.45, 0xFFFFFF, 35, true);
         } else if (kind == FxEntity.PUDDLE || kind == FxEntity.MAGMA) {
-            double s = kind == FxEntity.MAGMA ? 1.5 : 1.2;
-            p.box(0, 0.04, 0, s, 0.07, s * 0.7, 0x3A0E05);
-            p.box(0, 0.05, 0, s * 0.7, 0.07, s, 0x5A1A08);
-            for (int i = 0; i < 6; i++) p.box(Math.cos(i * 1.05) * s * 0.3, 0.1 + Math.max(0, Math.sin(t * 0.3 + i)) * 0.12,
-                    Math.sin(i * 1.05) * s * 0.3, 0.22, 0.08, 0.22, i % 2 == 0 ? 0xFF7A10 : 0xFFD040);
+            double s = kind == FxEntity.MAGMA ? 1.1 : 0.85;
+            for (int i = 0; i < 16; i++) { // неровная лужа
+                double a = i * Math.PI / 8, b = (i + 1) * Math.PI / 8;
+                double ra = s * (1 + 0.25 * Math.sin(i * 2.7)), rb = s * (1 + 0.25 * Math.sin((i + 1) % 16 * 2.7));
+                Vec3d pa = new Vec3d(Math.cos(a) * ra, 0.04, Math.sin(a) * ra), pb = new Vec3d(Math.cos(b) * rb, 0.04, Math.sin(b) * rb);
+                Vec3d mid = new Vec3d(0, 0.09, 0);
+                p.grad(pa, pb, mid, mid, 0x3A0A02, 0xFF7A10, 255);
+                p.tube(pa, pb, 0.07, 0.07, 5, 0x24100A, 255, false);
+            }
+            for (int i = 0; i < 7; i++) {
+                double up = (t * 0.04 + i * 0.31) % 1;
+                double size = 0.16 * Math.sin(up * Math.PI);
+                p.ball(new Vec3d(Math.cos(i * 2.4) * s * 0.55, 0.08 + up * 0.15, Math.sin(i * 2.4) * s * 0.55), size, size, size, 0xFFB020, 255, true);
+            }
+            if (kind == FxEntity.MAGMA) p.ball(new Vec3d(0, 0.15, 0), 0.6, 0.4, 0.6, 0xFF5A08, 150, true);
         } else if (kind >= FxEntity.EMERALD_STAGE) stage(e, p, t, delta, here);
     }
 
     private static void stage(FxEntity e, Paint p, float t, float delta, Vec3d here) {
         MatrixStack m = p.m;
         int kind = e.kind();
-        Vec3d look = Vec3d.fromPolar(0, e.aimYaw()), side = new Vec3d(-look.z, 0, look.x);
-        dome(p, kind == FxEntity.EMERALD_STAGE ? 0x0C3A20 : kind == FxEntity.LAPIS_STAGE ? 0x0E1830
-                : kind == FxEntity.DIAMOND_STAGE ? 0x1E4A6A : 0x3A0804);
+        Vec3d look = Vec3d.fromPolar(0, e.aimYaw());
+        if (kind == FxEntity.EMERALD_STAGE) p.sky(42, 0x3A9A5A, 0x06241A);
+        else if (kind == FxEntity.LAPIS_STAGE) p.sky(46, 0x41557A, 0x070C1E);
+        else if (kind == FxEntity.DIAMOND_STAGE) p.sky(42, 0x9ADCF8, 0x0E2A4A);
+        else p.sky(42, 0xB02A08, 0x160202);
         Random r = new Random(e.getId());
         Entity foe = e.world.getEntityById(e.targetId());
         Vec3d f = foe == null ? look.multiply(5) : new Vec3d(MathHelper.lerp(delta, foe.lastRenderX, foe.getX()),
                 MathHelper.lerp(delta, foe.lastRenderY, foe.getY()), MathHelper.lerp(delta, foe.lastRenderZ, foe.getZ())).subtract(here);
         if (kind == FxEntity.EMERALD_STAGE) {
-            for (int i = 0; i < 40; i++) { // листья на ветру
-                double a = i * 0.63 + t * 0.04, d = 7 + i % 7 * 2.5;
-                p.box(Math.cos(a) * d, 1 + i % 11 + Math.sin(t * 0.1 + i), Math.sin(a) * d, 0.5, 0.14, 0.3,
-                        i % 2 == 0 ? 0x2FE06A : 0x9CFFB0);
+            for (int i = 0; i < 60; i++) { // листья в вихре
+                double a = i * 0.63 + t * 0.05, d = 4 + i % 9 * 2.2;
+                Vec3d c = new Vec3d(Math.cos(a) * d, 0.5 + i % 13 + Math.sin(t * 0.1 + i), Math.sin(a) * d);
+                Vec3d fwd = new Vec3d(-Math.sin(a), 0, Math.cos(a)).multiply(0.3);
+                p.glow(c.add(fwd), c.add(0, 0.13, 0), c.subtract(fwd), c.add(0, -0.13, 0), i % 2 == 0 ? 0x3FE070 : 0xB0FFB8, 230);
             }
-            Vec3d at = look.multiply(3);
+            for (int i = 0; i < 3; i++) p.ring(look.multiply(3).add(0, 0.6 + i * 1.1, 0), 2.2 - i * 0.2, 0.025, 0.15, t * (0.08 + i * 0.03), 0xCFFFE0, 140);
             m.push();
-            m.translate(at.x, 0, at.z);
+            m.translate(look.x * 3, 0, look.z * 3);
             m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(-e.aimYaw() + 180));
-            golem(p, t, Math.min(1, t / 100f));
+            Models.golem(p, t, Math.min(1, t / 100f), 0);
             m.pop();
         } else if (kind == FxEntity.LAPIS_STAGE) {
-            double sea = 4, deck = 8;
-            for (int x = -9; x <= 9; x++) for (int z = -9; z <= 9; z++) { // волны
-                double wave = Math.sin(x * 0.9 + t * 0.12) * 0.5 + Math.cos(z * 0.7 + t * 0.09) * 0.5;
-                p.box(x * 4, sea - 0.6 + wave, z * 4, 4.05, 0.5, 4.05, (x + z) % 2 == 0 ? 0x123A7A : 0x184A92);
-            }
+            Models.sea(p, 4, t);
             m.push();
             m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(-e.aimYaw()));
-            p.box(0, deck - 0.2, 1, 6, 0.4, 12, 0x6B4423);                    // палуба
-            for (int i = -2; i <= 2; i++) p.box(i * 1.2, deck + 0.01, 1, 0.06, 0.02, 12, 0x3A240F);
-            p.box(0, deck - 1.8, 0.5, 5, 3, 10, 0x4A2E17);                    // корпус
-            for (int s : new int[]{-1, 1}) {
-                for (int i = 0; i < 9; i++) p.box(s * 2.9, deck + 0.5, -4.5 + i * 1.3, 0.2, 1, 0.2, 0x8A5A30);
-                p.box(s * 2.9, deck + 1.05, 0.7, 0.24, 0.16, 11, 0x8A5A30);
-            }
-            p.box(0, deck + 6, -3, 0.5, 12, 0.5, 0x5A3A1C);                   // мачта и паруса
-            p.box(0, deck + 8.5, -2.7, 7, 4, 0.15, 0x1C1B22);
-            p.box(0, deck + 8.7, -2.6, 1.6, 1.6, 0.1, 0xE8E8E8);
-            p.box(0, deck + 12.6, -2.4, 1.8, 0.9, 0.1, 0xB01030);
+            m.translate(0, 8, 0);
+            Models.ship(p, t);
             m.pop();
             Vec3d fall = look.multiply(13);
-            for (int i = 0; i < 4; i++) { // акулы кружат
-                double a = t * (t > 130 ? 0.16 : 0.05) + i * Math.PI / 2, d = t > 130 ? 2.2 : 3.5;
-                Vec3d c = fall.add(Math.cos(a) * d, sea - 0.1 + (t > 130 ? Math.max(0, Math.sin(t * 0.3 + i * 2)) * 1.2 : 0), Math.sin(a) * d);
-                Vec3d head = new Vec3d(-Math.sin(a), 0, Math.cos(a));
-                p.link(c.subtract(head.multiply(1.1)), c.add(head.multiply(0.9)), 0.55, 0x6A7A8A);
-                p.link(c.add(head.multiply(0.9)), c.add(head.multiply(1.5)), 0.32, 0x8A9AAA);
-                p.link(c, c.add(0, 1, 0).subtract(head.multiply(0.5)), 0.16, 0x54626E);
-                p.link(c.subtract(head.multiply(1.1)), c.subtract(head.multiply(1.6)).add(0, 0.7, 0), 0.14, 0x54626E);
+            for (int i = 0; i < 4; i++) {
+                double a = t * (t > 130 ? 0.14 : 0.05) + i * Math.PI / 2, d = t > 130 ? 2.4 : 3.8;
+                double jump = t > 130 ? Math.max(0, Math.sin(t * 0.22 + i * 2)) * 1.4 : 0;
+                Models.shark(p, fall.add(Math.cos(a) * d, 4.1 + jump, Math.sin(a) * d),
+                        new Vec3d(-Math.sin(a), jump * 0.3, Math.cos(a)), t * 0.5 + i, t > 130 ? Math.abs(Math.sin(t * 0.4 + i)) : 0.1);
             }
-            for (int i = 0; i < 120; i++) // ливень
-                p.box(r.nextGaussian() * 10, 18 - (t * 0.9 + i * 1.7) % 16, r.nextGaussian() * 10, 0.04, 0.8, 0.04, 0x9FC8FF);
-            if ((int) t % 50 < 6) p.link(new Vec3d(-18, 34, 12), new Vec3d(-12, 8, 18), 0.5, 0xEAF6FF);
+            for (int i = 0; i < 220; i++) { // косой ливень
+                Vec3d c = new Vec3d(r.nextGaussian() * 11, 24 - (t * 0.9 + i * 1.7) % 22, r.nextGaussian() * 11);
+                p.tube(c, c.add(0.12, 0.7, 0), 0.012, 0.004, 3, 0xAFD0FF, 150, true);
+            }
+            if ((int) t % 50 < 6) Models.bolt(p, new Vec3d(-22, 34, 16), new Vec3d(-16, 3, 22), (int) t / 3, 0.35);
         } else if (kind == FxEntity.DIAMOND_STAGE) {
-            for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++)
-                p.box(x * 3, 0.01, z * 3, 3, 0.02, 3, (x + z) % 2 == 0 ? 0xBDEBFF : 0x8CD2F4);
-            for (int i = 0; i < 24; i++) { // колонны и шпили дворца
-                double a = i * Math.PI / 12, d = 17;
-                double x = Math.cos(a) * d, z = Math.sin(a) * d;
-                p.box(x, 5, z, 1.3, 10, 1.3, 0x9ADCF8);
-                p.box(x, 10.4, z, 2, 0.8, 2, 0xE8FAFF);
-                crystal(p, x, 10.8, z, 0.9, 3 + i % 3 * 1.5, 0x6FD8FF, 0);
+            for (int x = -6; x < 6; x++) for (int z = -6; z < 6; z++) p.glow(new Vec3d(x * 3, 0.02, z * 3),
+                    new Vec3d(x * 3 + 3, 0.02, z * 3), new Vec3d(x * 3 + 3, 0.02, z * 3 + 3), new Vec3d(x * 3, 0.02, z * 3 + 3),
+                    (x + z) % 2 == 0 ? 0xC8EEFF : 0x8ACBEC, 200);
+            for (int i = 0; i < 20; i++) { // колоннада с арками
+                double a = i * Math.PI / 10, b = (i + 1) * Math.PI / 10;
+                Vec3d c = new Vec3d(Math.cos(a) * 17, 0, Math.sin(a) * 17), n = new Vec3d(Math.cos(b) * 17, 0, Math.sin(b) * 17);
+                p.tube(c, c.add(0, 0.8, 0), 1.3, 1.0, 6, 0xC8EEFF, 255, false);
+                p.tube(c.add(0, 0.8, 0), c.add(0, 9, 0), 0.7, 0.55, 6, 0x8FD4F4, 235, false);
+                p.tube(c.add(0, 9, 0), c.add(0, 10, 0), 0.6, 1.2, 6, 0xE8FAFF, 255, false);
+                p.crystal(c.add(0, 10, 0), c.add(0, 14 + i % 3 * 2, 0), 0.6, 0x6FD8FF, 220);
+                Vec3d last = c.add(0, 9.5, 0);
+                for (int k = 1; k <= 8; k++) {
+                    Vec3d q = c.add(n.subtract(c).multiply(k / 8.0)).add(0, 9.5 + Math.sin(k * Math.PI / 8) * 2.2, 0);
+                    p.tube(last, q, 0.25, 0.25, 6, 0xBDE8FF, 235, false);
+                    last = q;
+                }
             }
-            for (int i = 0; i < 70; i++)
-                p.box(r.nextGaussian() * 9, 14 - (t * 0.12 + i * 0.9) % 14, r.nextGaussian() * 9, 0.1, 0.1, 0.1, 0xFFFFFF);
+            for (int i = 0; i < 90; i++) p.ball(new Vec3d(r.nextGaussian() * 9, 14 - (t * 0.1 + i * 0.9) % 14, r.nextGaussian() * 9),
+                    0.05, 0.05, 0.05, 0xFFFFFF, 230, true);
             m.push(); // белый пластиковый стул
             m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(-e.aimYaw() + 180));
-            p.box(0, 0.52, 0, 0.75, 0.08, 0.7, 0xF2F2F2);
-            p.box(0, 1.05, -0.34, 0.75, 0.95, 0.07, 0xF2F2F2);
-            for (int i = 0; i < 4; i++) p.box(i < 2 ? -0.32 : 0.32, 0.26, i % 2 == 0 ? -0.3 : 0.3, 0.09, 0.52, 0.09, 0xD8D8D8);
-            m.pop();
-            if (t > 110 && t < 215) { // враг вмерзает в глыбу снизу вверх
-                double k = Math.min(1, (t - 110) / 65.0);
-                for (int i = 0; i < 4; i++) p.box(f.x + (i < 2 ? (i == 0 ? -0.8 : 0.8) : 0), f.y + 1.4 * k,
-                        f.z + (i >= 2 ? (i == 2 ? -0.8 : 0.8) : 0), i < 2 ? 0.14 : 1.7, 2.8 * k, i < 2 ? 1.7 : 0.14,
-                        i % 2 == 0 ? 0x9FE4FF : 0xC8F2FF);
-                if (k >= 1) crystal(p, f.x, f.y + 2.8, f.z, 0.7, 1.2, 0x8FE0FF, 0);
-                for (int i = 0; i < 8; i++) crystal(p, f.x + Math.cos(i * 0.8) * 1.3, f.y, f.z + Math.sin(i * 0.8) * 1.3,
-                        0.3, 1.4 * k + 0.1, 0x7FD8FF, (float) (Math.cos(i * 0.8) * -25));
+            p.tube(Models.v(0, 0.48, 0), Models.v(0, 0.56, 0), 0.46, 0.48, 12, 0xF4F4F4, 255, false);
+            for (int i = 0; i < 4; i++) {
+                double x = i < 2 ? -1 : 1, z = i % 2 == 0 ? -1 : 1;
+                p.tube(Models.v(x * 0.4, 0, z * 0.4), Models.v(x * 0.28, 0.5, z * 0.28), 0.04, 0.06, 8, 0xE2E2E2, 255, false);
             }
-            if (t >= 215) for (int i = 0; i < 30; i++) {
-                double d = (t - 215) * 0.35;
-                p.box(f.x + Math.cos(i) * d, f.y + 1 + Math.sin(i * 2.3) * d * 0.5, f.z + Math.sin(i) * d, 0.35, 0.35, 0.35, 0xBFF0FF);
+            for (int s : new int[]{-1, 1}) p.tube(Models.v(s * 0.36, 0.55, -0.28), Models.v(s * 0.36, 1.5, -0.45), 0.05, 0.05, 8, 0xF0F0F0, 255, false);
+            for (int i = 0; i < 3; i++) p.tube(Models.v(-0.38, 0.95 + i * 0.25, -0.36 - i * 0.04), Models.v(0.38, 0.95 + i * 0.25, -0.36 - i * 0.04),
+                    0.07, 0.07, 8, 0xF4F4F4, 255, false);
+            m.pop();
+            if (t > 110 && t < 215) {
+                double k = Math.min(1, (t - 110) / 65.0);
+                p.tube(f, f.add(0, 2.7 * k, 0), 1.15, 0.85, 7, 0xAFE4FF, 120, false);
+                for (int i = 0; i < 9; i++) {
+                    double a = i * 0.7;
+                    p.crystal(f.add(Math.cos(a), 0, Math.sin(a)), f.add(Math.cos(a) * 1.7, (1 + i % 3 * 0.7) * k + 0.1, Math.sin(a) * 1.7),
+                            0.25, 0x7FD8FF, 200);
+                }
+                if (k >= 1) p.crystal(f.add(0, 2.5, 0), f.add(0, 4.1, 0), 0.55, 0x8FE0FF, 180);
+            }
+            if (t >= 215) for (int i = 0; i < 40; i++) {
+                Vec3d dir = new Vec3d(Math.cos(i), Math.sin(i * 2.3), Math.sin(i)).normalize();
+                Vec3d c = f.add(0, 1.2, 0).add(dir.multiply((t - 215) * 0.35));
+                p.crystal(c, c.add(dir.multiply(0.6)), 0.14, 0xBFF0FF, 210);
             }
         } else {
-            for (int i = 0; i < 36; i++) { // базальтовые шипы и лава
-                double a = i * Math.PI / 18, d = 14 + i % 5 * 3, h = 3 + i % 7;
-                p.box(Math.cos(a) * d, h / 2, Math.sin(a) * d, 1.6, h, 1.6, 0x1A1012);
-                p.box(Math.cos(a) * d, h + 0.1, Math.sin(a) * d, 1.0, 0.25, 1.0, 0xFF5A10);
+            for (int i = 0; i < 34; i++) { // скалы и лавопады
+                double a = i * Math.PI / 17, d = 15 + i % 5 * 3, h = 4 + i % 7 * 1.4;
+                Vec3d c = new Vec3d(Math.cos(a) * d, -1, Math.sin(a) * d);
+                p.tube(c, c.add(0, h, 0), 2.0, 0.5, 6, 0x24161A, 255, false);
+                if (i % 3 == 0) p.tube(c.add(0, h, 0).multiply(1), c.add(-Math.cos(a) * 1.9, 0.6, -Math.sin(a) * 1.9), 0.16, 0.45, 6, 0xFF6A10, 230, true);
+                p.ball(c.add(0, h + 0.1, 0), 0.55, 0.2, 0.55, 0xFF7A18, 255, true);
             }
-            for (int i = 0; i < 80; i++) p.box(r.nextGaussian() * 11, (t * 0.15 + i * 0.6) % 16, r.nextGaussian() * 11,
-                    0.14, 0.14, 0.14, i % 2 == 0 ? 0xFF8A20 : 0xFFD040);
-            if (t < 182) { // солнце растёт в небе и падает
-                double size = 1 + Math.min(1, t / 100.0) * 6, k = MathHelper.clamp((t - 130) / 50.0, 0, 1);
-                double y = f.y + 24 - (24 - size / 2) * k * k;
-                for (int i = 0; i < 3; i++) {
-                    m.push();
-                    m.translate(f.x, y, f.z);
-                    m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(t * 3 + i * 30));
-                    m.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(t * 2 + i * 30));
-                    double s = size * (1 - i * 0.04);
-                    p.box(0, 0, 0, s, s, s, i == 0 ? 0xFF6A00 : i == 1 ? 0xFFA010 : 0xFFD840);
-                    m.pop();
+            for (int i = 0; i < 100; i++) p.ball(new Vec3d(r.nextGaussian() * 11, (t * 0.14 + i * 0.6) % 16, r.nextGaussian() * 11),
+                    0.06, 0.09, 0.06, i % 2 == 0 ? 0xFF8A20 : 0xFFD040, 230, true);
+            if (t < 182) {
+                double size = 0.7 + Math.min(1, t / 100.0) * 3.3, k = MathHelper.clamp((t - 130) / 50.0, 0, 1);
+                Vec3d c = new Vec3d(f.x, f.y + 24 - (24 - size * 0.6) * k * k, f.z);
+                p.ball(c, size, size, size, 0xFFB018, 255, true);
+                double pulse = 1 + 0.04 * Math.sin(t * 0.5);
+                p.ball(c, size * 1.12 * pulse, size * 1.12 * pulse, size * 1.12 * pulse, 0xFF7A08, 120, true);
+                p.ball(c, size * 1.4 * pulse, size * 1.4 * pulse, size * 1.4 * pulse, 0xFF3A00, 55, true);
+                for (int i = 0; i < 24; i++) { // пятна на поверхности
+                    Vec3d dir = new Vec3d(Math.cos(i * 2.4 + t * 0.02), Math.sin(i * 1.7), Math.sin(i * 2.4 + t * 0.02)).normalize();
+                    double s = size * (0.16 + 0.06 * Math.sin(t * 0.2 + i));
+                    p.ball(c.add(dir.multiply(size * 0.93)), s, s, s, i % 2 == 0 ? 0xFFE860 : 0xE04800, 255, true);
                 }
-                for (int i = 0; i < 14; i++) {
-                    double a = i * 0.45 + t * 0.07, b = i * 1.3;
-                    Vec3d c = new Vec3d(f.x, y, f.z), dir = new Vec3d(Math.cos(a), Math.sin(b), Math.sin(a)).normalize();
-                    p.link(c.add(dir.multiply(size * 0.6)), c.add(dir.multiply(size * (1 + 0.2 * Math.sin(t * 0.4 + i)))), 0.3, 0xFFB020);
+                for (int i = 0; i < 6; i++) { // протуберанцы дугой
+                    double a = i * 1.05 + t * 0.03;
+                    Vec3d dir = new Vec3d(Math.cos(a), Math.sin(i * 2.0), Math.sin(a)).normalize();
+                    Vec3d across = dir.crossProduct(new Vec3d(0, 1, 0)).normalize();
+                    Vec3d last = null;
+                    for (int n = 0; n <= 10; n++) {
+                        double u = n / 10.0;
+                        Vec3d q = c.add(dir.multiply(size * (0.95 + 0.55 * Math.sin(u * Math.PI)))).add(across.multiply((u - 0.5) * size));
+                        if (last != null) p.tube(last, q, 0.11, 0.11, 5, 0xFFC030, 210, true);
+                        last = q;
+                    }
                 }
-            } else for (int i = 0; i < 32; i++) {
-                double a = i * Math.PI / 16, d = Math.min(9, (t - 182) * 0.6);
-                p.box(f.x + Math.cos(a) * d, f.y + 1.5, f.z + Math.sin(a) * d, 1.2, 3 * Math.max(0.1, 1 - (t - 182) / 40), 1.2,
-                        i % 2 == 0 ? 0xFF6A00 : 0xFFD840);
-            }
-        }
-    }
-
-    /** Голем ветра из железа и тыквы, с голубыми вставками. build 0..1: сборка. */
-    static void golem(Paint p, float t, float build) {
-        float[][] parts = { // x, y, z, w, h, d, цвет
-            {-0.35f, 0.55f, 0, 0.45f, 1.1f, 0.5f, 0xC9C5BC}, {0.35f, 0.55f, 0, 0.45f, 1.1f, 0.5f, 0xC9C5BC},
-            {0, 1.3f, 0, 0.9f, 0.4f, 0.6f, 0xA8A49A}, {0, 2.0f, 0, 1.7f, 1.0f, 1.0f, 0xD8D4CA},
-            {0, 1.95f, 0.51f, 0.5f, 0.5f, 0.06f, 0x3AC8FF}, {-1.15f, 1.55f, 0, 0.5f, 1.9f, 0.55f, 0xC9C5BC},
-            {1.15f, 1.55f, 0, 0.5f, 1.9f, 0.55f, 0xC9C5BC}, {-1.15f, 0.75f, 0, 0.58f, 0.35f, 0.64f, 0x3AC8FF},
-            {1.15f, 0.75f, 0, 0.58f, 0.35f, 0.64f, 0x3AC8FF}, {0, 2.54f, 0, 1.8f, 0.14f, 1.1f, 0x2A9AD8},
-            {0, 2.95f, 0.35f, 0.8f, 0.7f, 0.7f, 0xE08A1E}, {-0.18f, 3.02f, 0.71f, 0.18f, 0.12f, 0.03f, 0x66E8FF},
-            {0.18f, 3.02f, 0.71f, 0.18f, 0.12f, 0.03f, 0x66E8FF}, {0, 2.78f, 0.71f, 0.44f, 0.1f, 0.03f, 0x66E8FF},
-            {0, 3.38f, 0.35f, 0.16f, 0.18f, 0.16f, 0x4A7A20}};
-        for (int i = 0; i < parts.length; i++) {
-            float k = MathHelper.clamp(build * (parts.length + 2) - i, 0, 1); // детали слетаются по очереди
-            if (k <= 0) continue;
-            float[] q = parts[i];
-            p.box(q[0] * (3 - 2 * k), q[1] + (1 - k) * 6, q[2], q[3], q[4], q[5], (int) q[6]);
-        }
-        if (build < 0.9f) return;
-        for (int s : new int[]{-1, 1}) { // ветряки за спиной
-            p.box(s * 0.6, 2.9, -0.55, 0.12, 1.2, 0.12, 0x77747A);
-            for (int i = 0; i < 4; i++) {
-                p.m.push();
-                p.m.translate(s * 0.6, 3.55, -0.55);
-                p.m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(t * 24 * s + i * 90));
-                p.box(0.36, 0, 0, 0.56, 0.42, 0.05, 0x7FE8FF);
-                p.m.pop();
+            } else {
+                double k = t - 182, d = Math.min(9, k * 0.6), fade = Math.max(0.05, 1 - k / 45);
+                p.ball(f, d * 0.8, d * 0.6, d * 0.8, 0xFFD840, (int) (200 * fade), true);
+                p.ball(f, d, d * 0.45, d, 0xFF5A00, (int) (150 * fade), true);
+                p.ring(f.add(0, 0.6, 0), d, 0.5 * fade, 0, 0, 0xFFB020, 240);
+                for (int i = 0; i < 16; i++) {
+                    double a = i * Math.PI / 8;
+                    Vec3d c = f.add(Math.cos(a) * d * 0.8, 0, Math.sin(a) * d * 0.8);
+                    p.tube(c, c.add(0, 4 * fade, 0), 0.6 * fade, 0, 6, 0xFF7A10, 230, true);
+                }
             }
         }
     }

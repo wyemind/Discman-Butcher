@@ -22,22 +22,27 @@ final class Passives {
         wasJump = jump;
         if (disc != Skills2.DIAMOND && disc != Skills2.NETHERITE || p.hasVehicle() || p.getAbilities().flying) return;
 
-        BlockPos below = new BlockPos(p.getX(), p.getY() - 0.1, p.getZ());
-        var fluid = c.world.getFluidState(below);
-        boolean can = fluid.isIn(FluidTags.WATER) && disc == Skills2.DIAMOND
-                || fluid.isIn(FluidTags.LAVA) && disc == Skills2.NETHERITE;
         Vec3d v = p.getVelocity();
-        if (can && !p.isSneaking() && v.y <= 0 && c.world.getFluidState(below.up()).isEmpty()) {
-            double surface = below.getY() + 0.92;
-            if (p.getY() <= surface + 0.12) {
-                p.setPosition(p.getX(), surface, p.getZ());
-                p.setVelocity(v.x, 0, v.z);
-                p.setOnGround(true);
-                p.fallDistance = 0;
-                if (jump) p.setVelocity(v.x, 0.42, v.z);
-                used = false;
-                return;
-            }
+        boolean water = disc == Skills2.DIAMOND;
+        // ищем поверхность нужной жидкости у ног или чуть ниже
+        for (double offset : new double[]{0.05, -0.2}) {
+            BlockPos at = new BlockPos(p.getX(), p.getY() + offset, p.getZ());
+            var fluid = c.world.getFluidState(at);
+            if (p.isSneaking() || !fluid.isIn(water ? FluidTags.WATER : FluidTags.LAVA)) continue;
+            if (!c.world.getFluidState(at.up()).isEmpty()) continue;
+            double surface = at.getY() + fluid.getHeight(c.world, at) + 0.002;
+            if (p.getY() > surface + 0.05 || v.y > 0.05) continue;
+            p.setPosition(p.getX(), surface, p.getZ());
+            p.setVelocity(v.x, jump ? 0.42 : 0, v.z);
+            p.setOnGround(true);
+            p.fallDistance = 0;
+            used = false;
+            return;
+        }
+        // незерит: если всё же провалился в лаву, всплываем наверх
+        if (!water && p.isInLava() && !p.isSneaking()) {
+            p.setVelocity(v.x, 0.28, v.z);
+            return;
         }
         if (p.isOnGround()) used = false;
         else if (fresh && disc == Skills2.NETHERITE && !used && !p.isTouchingWater() && !p.isFallFlying()) {
