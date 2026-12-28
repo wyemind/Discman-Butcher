@@ -13,7 +13,7 @@ R = "src/main/resources/"
 A = R + "assets/discman/"
 put(R + "fabric.mod.json", open("fabric.mod.json", "rb").read())
 put(R + "discman.mixins.json", json.dumps({"required": True, "package": "discman.mixin", "compatibilityLevel": "JAVA_17",
-    "client": ["SawPoseMixin", "FirstPersonSawMixin", "CineCameraMixin", "HideMixin", "HandledScreenMixin"], "mixins": ["PowderSnowMixin"], "injectors": {"defaultRequire": 1}}))
+    "client": ["SawPoseMixin", "FirstPersonSawMixin", "CineCameraMixin", "HideMixin", "HandledScreenAccessor"], "mixins": ["PowderSnowMixin"], "injectors": {"defaultRequire": 1}}))
 NAMES = {"amethyst": "Аметистовый", "diamond": "Алмазный", "copper": "Медный", "gold": "Золотой",
          "netherite": "Незеритовый", "lapis": "Лазуритовый", "emerald": "Изумрудный"}
 lang = {"item.discman.discman_butcher": "Discman Butcher", "key.discman.track": "Discman: следующая песня",
@@ -96,7 +96,7 @@ for name, (item, color) in CENTER.items():
                         face = blend(face, (12, 15, 23), 0.78)
                     px = (*face, 255)
             rows.extend(px)
-    put(A + f"textures/item/disc_{name}.png", b"\\x89PNG\\r\\n\\x1a\\n"
+    put(A + f"textures/item/disc_{name}.png", b"\x89PNG\r\n\x1a\n"
         + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0))
         + chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b""))
     put(A + f"models/item/disc_{name}.json", json.dumps({"parent": "minecraft:item/generated",
