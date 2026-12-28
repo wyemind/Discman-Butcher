@@ -64,7 +64,12 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
         int kind = e.kind();
         if (kind == FxEntity.COPPER) p.sky(42, 0x3A4668, 0x080C1C);
         else if (kind == FxEntity.AMETHYST) p.sky(42, 0x5A2A8A, 0x0C0418);
-        else p.sky(42, 0x100D22, 0x342344);
+        else {
+            // Distant night-sky dome: radius 42 made a hard, close golden bubble around the player.
+            p.sky(160, 0x11101A, 0x282033);
+            p.stars(154, 76, t, 0xE9D6B0);
+            p.aurora(142, t, 0x493448, 0x9A7045);
+        }
         if (kind == FxEntity.COPPER) {
             p.stars(41, 60, t, 0xBFD8FF);
             p.sparks(Vec3d.ZERO, 4, 5, 80, t, 0x7FD0FF);
@@ -80,8 +85,9 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
             p.stars(39, 38, t, 0xF4DFC0);
         }
         Random r = new Random(e.getId());
-        for (int i = 0; i < 26; i++) {
-            double a = r.nextDouble() * Math.PI * 2, far = 26 + r.nextDouble() * 9, high = 3 + r.nextDouble() * 16;
+        for (int i = 0; i < 18; i++) {
+            double a = i * Math.PI * 2 / 18.0 + r.nextDouble() * 0.08;
+            double far = 22 + r.nextDouble() * 5, high = 4 + r.nextDouble() * 11;
             Vec3d at = new Vec3d(Math.cos(a) * far, high, Math.sin(a) * far);
             if (kind == FxEntity.COPPER) {
                 for (int k = 0; k < 4; k++) p.ball(at.add((k - 1.5) * 2.2, 8 + (k % 2), 0), 2.6, 1.3, 2.0, 0x39425E, 235, false);

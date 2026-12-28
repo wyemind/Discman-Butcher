@@ -15,7 +15,7 @@ import net.minecraft.util.math.MathHelper;
 public final class SawHud extends DrawableHelper {
     private static volatile int points, combo, bestCombo, targetTicks;
     private static volatile int recentGain;
-    private static volatile long gainAt, comboPopAt;
+    private static volatile long gainAt, comboPopAt, lastPacketAt;
     private static volatile float multiplier = 1.0f;
     private static boolean registered;
     private static final int[] PAINT = {0xFFFF3F9B, 0xFF31C8FF, 0xFF9DFF3F, 0xFFFFD64A, 0xFFB05AFF};
@@ -32,9 +32,11 @@ public final class SawHud extends DrawableHelper {
         long now = Util.getMeasuringTimeMs();
         int gain = Math.max(0, newPoints - points);
         if (gain > 0) {
-            recentGain = now - gainAt < 380L ? recentGain + gain : gain;
+            // Keep the popup tied to the latest score event; never turn it into a second lifetime total.
+            recentGain = gain;
             gainAt = now;
         }
+        lastPacketAt = now;
         if (newCombo != combo) comboPopAt = now;
         points = Math.max(0, newPoints);
         combo = Math.max(0, newCombo);
@@ -151,7 +153,8 @@ public final class SawHud extends DrawableHelper {
         }
 
         int countX = Math.max(pen + 7, width / 2 + 19);
-        String count = Integer.toString(combo);
+        int visibleCombo = now - lastPacketAt < 1800L ? combo : 0;
+        String count = Integer.toString(visibleCombo);
         matrices.push();
         matrices.translate(countX, top + 1, 0);
         matrices.scale(2.45f * pop, 2.45f * pop, 1.0f);
@@ -169,6 +172,10 @@ public final class SawHud extends DrawableHelper {
             client.textRenderer.drawWithShadow(matrices, multiplierText, countX + countWidth + 5,
                     top + 11, 0xFFFFD64A);
         }
+
+        // Persistent total is separate from the short-lived per-hit +points popup.
+        String total = "SCORE " + points;
+        client.textRenderer.drawWithShadow(matrices, total, left, top + 46, 0xFFE7F3FF);
 
         long gainAge = now - gainAt;
         if (recentGain > 0 && gainAge < 720L) {

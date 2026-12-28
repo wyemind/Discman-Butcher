@@ -170,14 +170,39 @@ final class Fx2 {
         MatrixStack m = p.m;
         int kind = e.kind();
         Vec3d look = Vec3d.fromPolar(0, e.aimYaw());
-        if (kind == FxEntity.EMERALD_STAGE) p.sky(42, 0x3A9A5A, 0x06241A);
-        else if (kind == FxEntity.LAPIS_STAGE) p.sky(46, 0x41557A, 0x070C1E);
-        else if (kind == FxEntity.DIAMOND_STAGE) p.sky(42, 0x9ADCF8, 0x0E2A4A);
-        else p.sky(42, 0xB02A08, 0x160202);
         if (kind == FxEntity.EMERALD_STAGE) {
-            p.stars(40, 90, t, 0x9CFFC0);
+            // Push the sky shell far outside the camera so the forest scene has no close spherical wall.
+            p.sky(150, 0x08251D, 0x123B2B);
+            p.stars(144, 90, t, 0xA7EBC0);
+        } else if (kind == FxEntity.LAPIS_STAGE) p.sky(46, 0x41557A, 0x070C1E);
+        else if (kind == FxEntity.DIAMOND_STAGE) p.sky(42, 0x9ADCF8, 0x0E2A4A);
+        else {
+            // A distant ember-black backdrop, not a red bubble around the target.
+            p.sky(150, 0x14090E, 0x2D1212);
+            p.stars(144, 78, t, 0xE6A477);
+        }
+        if (kind == FxEntity.EMERALD_STAGE) {
+            p.stars(140, 110, t, 0x9CFFC0);
             p.rays(new Vec3d(0, 26, 0), 12, 30, 1.6, 0x3FE070, t);
-            p.sparks(look.multiply(3), 2.6, 5, 70, t, 0x8CFFB0);
+            p.sparks(look.multiply(3), 2.6, 5, 105, t, 0x8CFFB0);
+            // Ancient jade sanctuary: twelve columns, luminous caps and connected canopy arches.
+            for (int i = 0; i < 12; i++) {
+                double a = i * Math.PI * 2.0 / 12.0;
+                double radius = 18.0 + (i % 3) * 1.6;
+                Vec3d base = new Vec3d(Math.cos(a) * radius, -0.8, Math.sin(a) * radius);
+                Vec3d top = base.add(0, 8.5 + (i % 4) * 0.8, 0);
+                p.tube(base, base.add(0, 0.85, 0), 1.8, 1.55, 8, 0x143B2D, 255, false);
+                p.tube(base.add(0, 0.85, 0), top.add(0, -0.55, 0), 0.82, 0.60, 8,
+                        i % 2 == 0 ? 0x236849 : 0x1B513D, 255, false);
+                p.tube(top.add(0, -0.55, 0), top, 1.18, 1.12, 8, 0x8DD7A0, 255, false);
+                p.crystal(top, top.add(Math.cos(a) * 0.55, 1.75, Math.sin(a) * 0.55),
+                        0.42, i % 2 == 0 ? 0x50E58D : 0xB9F7C9, 235);
+                Vec3d next = new Vec3d(Math.cos(a + Math.PI / 6) * (radius + 1.2), 7.6, 
+                        Math.sin(a + Math.PI / 6) * (radius + 1.2));
+                p.tube(top.add(0, -0.4, 0), next, 0.13, 0.10, 6, 0x72C998, 165, true);
+            }
+            p.ring(new Vec3d(0, 0.10, 0), 10.5, 0.12, 0, t * 0.016, 0x45E38C, 220);
+            p.ring(new Vec3d(0, 0.13, 0), 8.2, 0.06, 0, -t * 0.021, 0xD5FFE1, 180);
         } else if (kind == FxEntity.LAPIS_STAGE) {
             p.ball(new Vec3d(-20, 27, 26), 2.6, 2.6, 2.6, 0xE8F0FF, 255, true);
             p.halo(new Vec3d(-20, 27, 26), 4.5, 0x6080C0, 50);
@@ -273,6 +298,30 @@ final class Fx2 {
                 p.crystal(c, c.add(dir.multiply(0.6)), 0.14, 0xBFF0FF, 210);
             }
         } else {
+            // A broken obsidian fortress gate frames the target before the descending nether sun.
+            Vec3d gateSide = new Vec3d(-look.z, 0, look.x);
+            Vec3d gateBack = f.subtract(look.multiply(5));
+            Vec3d leftFoot = gateBack.subtract(gateSide.multiply(7)).add(0, -1, 0);
+            Vec3d rightFoot = gateBack.add(gateSide.multiply(7)).add(0, -1, 0);
+            for (int s : new int[]{-1, 1}) {
+                Vec3d foot = s < 0 ? leftFoot : rightFoot;
+                Vec3d cap = foot.add(0, 11, 0);
+                p.tube(foot, foot.add(0, 1.1, 0), 2.2, 1.8, 8, 0x17121B, 255, false);
+                p.tube(foot.add(0, 1.1, 0), cap.add(0, -0.7, 0), 1.05, 0.78, 8, 0x30232D, 255, false);
+                p.tube(cap.add(0, -0.7, 0), cap, 1.45, 1.2, 8, 0x623039, 255, false);
+                p.crystal(cap, cap.add(gateSide.multiply(s * 0.35)).add(0, 2.0, 0),
+                        0.48, 0xF07842, 235);
+                p.tube(foot.add(0, 2.0, 0), foot.add(0, 8.5, 0),
+                        0.08, 0.045, 5, 0xFF5A24, 230, true);
+            }
+            Vec3d archLeft = leftFoot.add(0, 10.2, 0);
+            Vec3d archRight = rightFoot.add(0, 10.2, 0);
+            Vec3d archTop = gateBack.add(0, 14.0, 0);
+            p.tube(archLeft, archTop, 0.52, 0.38, 8, 0x51232D, 255, false);
+            p.tube(archTop, archRight, 0.52, 0.38, 8, 0x51232D, 255, false);
+            p.tube(archLeft.add(0, 0.22, 0), archTop.add(0, 0.22, 0), 0.12, 0.08, 6, 0xD87946, 220, true);
+            p.tube(archTop.add(0, 0.22, 0), archRight.add(0, 0.22, 0), 0.12, 0.08, 6, 0xD87946, 220, true);
+
             for (int i = 0; i < 34; i++) { // скалы и лавопады
                 double a = i * Math.PI / 17, d = 15 + i % 5 * 3, h = 4 + i % 7 * 1.4;
                 Vec3d c = new Vec3d(Math.cos(a) * d, -1, Math.sin(a) * d);
