@@ -83,33 +83,45 @@ final class AbilityLight {
 
     static void breath(Paint p, Vec3d axis, Vec3d camera, double length, float t) {
         Vec3d side = perpendicular(axis), up = axis.crossProduct(side);
-        for (int i = 0; i < 22; i++) {
-            double phase = (t * (0.073 + 0.007 * (i % 4)) + i * 0.618034) % 1;
-            double angle = i * 2.399963 + Math.sin(t * 0.19 + i) * 0.38;
+        Vec3d mouth = side.multiply(0.14).add(0, -0.17, 0);
+        for (int i = 0; i < 28; i++) {
+            double phase = (t * (0.067 + 0.008 * (i % 5)) + i * 0.618034) % 1;
+            double angle = i * 2.399963 + Math.sin(t * 0.19 + i) * 0.49;
             Vec3d radial = side.multiply(Math.cos(angle)).add(up.multiply(Math.sin(angle)));
             double head = length * phase;
-            double tail = Math.max(0, head - 1.1 - phase * 1.45);
-            Vec3d root = flamePoint(axis, radial, tail, length, i, t);
-            Vec3d mid = flamePoint(axis, radial, (tail + head) * 0.5, length, i, t);
-            Vec3d tip = flamePoint(axis, radial, head, length, i, t);
-            Vec3d blade = axis.crossProduct(camera.subtract(mid)).normalize();
-            if (blade.lengthSquared() < 0.1) blade = axis.crossProduct(radial);
-            double width = (0.12 + phase * 0.40) * (0.83 + 0.17 * Math.cos(i * 4.1 + t));
-            Vec3d spread = blade.multiply(width);
-            int alpha = (int) (215 * MathHelper.clamp((1 - phase) * 4, 0, 1));
-            int core = i % 4 == 0 ? 0xFFF0AB : 0xFFB63F;
-            p.add(mid.add(spread), mid.subtract(spread), root, root, core, 0xFF5213, alpha, 0);
-            p.add(mid.add(spread), mid.subtract(spread), tip, tip, core, 0xB4222C, alpha, 0);
-            Vec3d warm = spread.multiply(1.7);
-            p.add(mid.add(warm), mid.subtract(warm), tip, tip, 0xFF641B, 0xA52328, alpha / 3, 0);
+            double tail = Math.max(0, head - 0.7 - (0.38 + i % 4 * 0.23) * phase);
+            int alpha = (int) (183 * MathHelper.clamp((1 - phase) * 4, 0, 1));
+            if (head < 0.08 || alpha < 3) continue;
+            int hot = i % 3 == 0 ? 0xFFE6A5 : 0xFFAD44;
+            Vec3d lastPoint = null, lastWidth = null;
+            int lastAlpha = 0;
+            for (int sample = 0; sample <= 6; sample++) {
+                double u = sample / 6.0;
+                double distance = tail + (head - tail) * u;
+                Vec3d point = mouth.add(flamePoint(axis, radial, distance, length, i, t));
+                Vec3d blade = axis.crossProduct(camera.subtract(point)).normalize();
+                if (blade.lengthSquared() < 0.1) blade = axis.crossProduct(radial);
+                double envelope = Math.pow(Math.sin(Math.PI * u), 0.75);
+                double width = (0.11 + phase * (0.20 + i % 4 * 0.044)) * envelope;
+                Vec3d spread = blade.multiply(width);
+                int opacity = (int) (alpha * envelope * (1 - 0.42 * u));
+                if (lastPoint != null) {
+                    int red = Paint.mix(0xFF902F, 0xC93624, u * 0.8 + phase * 0.2);
+                    p.ribbon(lastPoint, point, lastWidth, spread, hot, red, lastAlpha, opacity);
+                }
+                lastPoint = point;
+                lastWidth = spread;
+                lastAlpha = opacity;
+            }
         }
-        disc(p, axis.multiply(0.48), camera, 0.48, 0xFF8A28, 110);
+        disc(p, mouth.add(axis.multiply(0.40)), camera, 0.40, 0xFF8A28, 64);
     }
 
     private static Vec3d flamePoint(Vec3d axis, Vec3d radial, double distance, double length, int i, float t) {
         double phase = distance / length;
-        double spread = phase * (0.64 + 0.13 * (i % 6)) + Math.sin(distance * 1.8 - t * 0.55 + i) * 0.20 * phase;
-        return axis.multiply(distance).add(radial.multiply(spread)).add(0, 0.2 * phase * phase, 0);
+        double spread = phase * (0.72 + 0.18 * (i % 7))
+                + Math.sin(distance * 1.65 - t * 0.51 + i) * 0.26 * phase;
+        return axis.multiply(distance).add(radial.multiply(spread)).add(0, 0.28 * phase * phase, 0);
     }
 
     private static Vec3d perpendicular(Vec3d v) {

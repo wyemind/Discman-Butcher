@@ -61,9 +61,18 @@ final class Fx2 {
             if ((int) t % 50 < 6) Models.bolt(p, new Vec3d(-22, 34, 16), new Vec3d(-16, 3, 22), (int) t / 3, 0.35);
         } else if (kind == FxEntity.DIAMOND_STAGE) {
             IcePrison.render(p, look.multiply(5), camera, t);
-            for (int x = -6; x < 6; x++) for (int z = -6; z < 6; z++) p.glow(new Vec3d(x * 3, 0.02, z * 3),
-                    new Vec3d(x * 3 + 3, 0.02, z * 3), new Vec3d(x * 3 + 3, 0.02, z * 3 + 3), new Vec3d(x * 3, 0.02, z * 3 + 3),
-                    (x + z) % 2 == 0 ? 0xC8EEFF : 0x8ACBEC, 200);
+            for (int x = -7; x < 7; x++) for (int z = -7; z < 7; z++) {
+                double y = 0.035;
+                Vec3d a = new Vec3d(x * 3, y, z * 3);
+                Vec3d b = a.add(3, 0, 0), c = a.add(3, 0, 3), d = a.add(0, 0, 3);
+                int tile = (x + z) % 2 == 0 ? 0x517E9D : 0x6091AC;
+                p.quad4(a, b, c, d, tile, Paint.mix(tile, 0xC4F1FA, 0.14), tile, Paint.mix(tile, 0x203E60, 0.18), 255);
+                if ((x * 37 + z * 11) % 5 == 0) {
+                    Vec3d glint = a.add(0.65, 0.008, 1.1);
+                    p.glow(glint, glint.add(0.44, 0, -0.5), glint.add(1.7, 0, 0.32), glint.add(1.2, 0, 0.42),
+                            0xA3DFED, 255);
+                }
+            }
             for (int i = 0; i < 20; i++) { // колоннада с арками
                 double a = i * Math.PI / 10, b = (i + 1) * Math.PI / 10;
                 Vec3d c = new Vec3d(Math.cos(a) * 17, 0, Math.sin(a) * 17), n = new Vec3d(Math.cos(b) * 17, 0, Math.sin(b) * 17);

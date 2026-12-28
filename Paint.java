@@ -97,6 +97,17 @@ final class Paint {
         defer(a, low, a1); defer(b, low, a1); defer(c, high, a2); defer(d, high, a2);
         defer(d, high, a2); defer(c, high, a2); defer(b, low, a1); defer(a, low, a1);
     }
+    /** Полоса с яркой осью и прозрачными краями. */
+    void ribbon(Vec3d from, Vec3d to, Vec3d left, Vec3d right, int core, int edge, int start, int end) {
+        feather(from, to, to.add(right), from.add(left), core, edge, start, end);
+        feather(to, from, from.subtract(left), to.subtract(right), core, edge, end, start);
+    }
+
+    private void feather(Vec3d a, Vec3d b, Vec3d c, Vec3d d, int core, int edge, int start, int end) {
+        defer(a, core, start); defer(b, core, end); defer(c, edge, 0); defer(d, edge, 0);
+        defer(d, edge, 0); defer(c, edge, 0); defer(b, core, end); defer(a, core, start);
+    }
+
     void quad(Vec3d a, Vec3d b, Vec3d c, Vec3d d, int color, int alpha) {
         Vec3d n = c.subtract(a).crossProduct(d.subtract(b)).normalize();
         if (n.dotProduct(SUN) < 0) n = n.multiply(-1);

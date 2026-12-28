@@ -29,7 +29,9 @@ public class FxRenderer extends GeoEntityRenderer<FxEntity> {
             case FxEntity.BREATH -> AbilityLight.breath(p, Vec3d.fromPolar(e.aimPitch(), e.aimYaw()), camera, 6.25, t);
             case FxEntity.BEAM, FxEntity.BIG_BEAM -> {
                 Vec3d dir = Vec3d.fromPolar(e.aimPitch(), e.aimYaw());
-                Vec3d from = dir.multiply(0.94), to = dir.multiply(e.length());
+                Vec3d right = dir.crossProduct(new Vec3d(0, 1, 0)).normalize();
+                Vec3d from = dir.multiply(0.9).add(right.multiply(0.48)).add(0, -0.16, 0);
+                Vec3d to = dir.multiply(e.length());
                 boolean big = e.kind() == FxEntity.BIG_BEAM;
                 AbilityLight.laser(p, from, to, camera, big ? 0.28 : 0.12, t);
             }
@@ -43,11 +45,11 @@ public class FxRenderer extends GeoEntityRenderer<FxEntity> {
                     Vec3d cloud = new Vec3d(0, 17.7, 0);
                     for (int i = 0; i < 9; i++) {
                         double angle = i * Math.PI * 2 / 9 + t * 0.006;
-                        double radius = (4.5 - grow * 1.8) * (0.8 + (i % 3) * 0.12);
+                        double radius = (3.4 - grow * 1.15) * (0.78 + (i % 3) * 0.15);
                         Vec3d billow = cloud.add(Math.cos(angle) * radius, (i % 3) * 0.37, Math.sin(angle) * radius);
-                        double size = (0.8 + i % 4 * 0.25) * grow;
-                        p.ball(billow, size * 1.6, size * 0.62, size * 1.34,
-                                i % 2 == 0 ? 0xFFF9E5 : 0xF5D49D, (int) (192 * fade), false);
+                        double size = (1.3 + i % 4 * 0.21) * grow;
+                        p.ball(billow, size * 1.46, size * 0.64, size * 1.17,
+                                i % 2 == 0 ? 0xFFF9E5 : 0xF5D49D, (int) (224 * fade), false);
                     }
                     p.ring(cloud.add(0, 1.4, 0), 4.5 * grow, 0.08, 0.1, t * 0.018, 0xFFF4BB, (int) (220 * fade));
                     p.rays(cloud, 9, 14 * grow, 0.36, 0xFFE7AA, t);
