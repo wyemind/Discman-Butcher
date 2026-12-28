@@ -27,9 +27,23 @@ public class DiscmanClient implements ClientModInitializer {
     public void onInitializeClient() {
         Discman.CONTROL = DiscPlayer::control;
         ScreenRegistry.register(Discman.HANDLER, DiscScreen::new);
+        SawHud.register();
         BuiltinItemRendererRegistry.INSTANCE.register(Discman.ITEM, new DiscmanRenderer());
+        for (int i = 0; i < Discman.DISC_ITEMS.length; i++) {
+            BuiltinItemRendererRegistry.INSTANCE.register(Discman.DISC_ITEMS[i], new DiscItemRenderer(i));
+        }
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
             if (renderer instanceof PlayerEntityRenderer player) helper.register(new HeldSawFeature(player));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(Discman.SCORE, (client, handler, buf, sender) -> {
+            int points = buf.readInt(), combo = buf.readInt(), best = buf.readInt();
+            float multiplier = buf.readFloat();
+            int targetTicks = buf.readInt();
+            client.execute(() -> SawHud.update(points, combo, best, multiplier, targetTicks));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(discman.Skills.PHASE, (client, handler, buf, sender) -> {
+            boolean active = buf.readBoolean();
+            client.execute(() -> PhaseCamera.setActive(active));
         });
         ClientPlayNetworking.registerGlobalReceiver(Discman.AUDIO_DOWN, (client, handler, buf, sender) -> {
             int type = buf.readByte();
@@ -49,6 +63,7 @@ public class DiscmanClient implements ClientModInitializer {
                 InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_U, "category.discman"));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             CineCamera.tick(client);
+            PhaseCamera.tick(client);
             while (skill.wasPressed()) send(1);
             while (ult.wasPressed()) send(2);
         });
