@@ -36,7 +36,7 @@ public class SawPoseMixin {
         }
         if (shot == discman.FxEntity.DIAMOND_STAGE) { // сидит на стуле, встаёт, снова садится
             int time = discman.client.CineCamera.time();
-            if (time < 85 || time > 180) {
+            if (time < 82 || time > 195) {
                 BipedEntityModel<?> body = (BipedEntityModel<?>) (Object) this;
                 body.rightLeg.pitch = body.leftLeg.pitch = -1.45f;
                 body.rightLeg.yaw = 0.2f;

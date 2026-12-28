@@ -93,6 +93,22 @@ final class Fx2 {
         else if (kind == FxEntity.LAPIS_STAGE) p.sky(46, 0x41557A, 0x070C1E);
         else if (kind == FxEntity.DIAMOND_STAGE) p.sky(42, 0x9ADCF8, 0x0E2A4A);
         else p.sky(42, 0xB02A08, 0x160202);
+        if (kind == FxEntity.EMERALD_STAGE) {
+            p.stars(40, 90, t, 0x9CFFC0);
+            p.rays(new Vec3d(0, 26, 0), 12, 30, 1.6, 0x3FE070, t);
+            p.sparks(look.multiply(3), 2.6, 5, 70, t, 0x8CFFB0);
+        } else if (kind == FxEntity.LAPIS_STAGE) {
+            p.ball(new Vec3d(-20, 27, 26), 2.6, 2.6, 2.6, 0xE8F0FF, 255, true);
+            p.halo(new Vec3d(-20, 27, 26), 4.5, 0x6080C0, 50);
+            if ((int) t % 50 < 3) p.sky(44.5, 0x8FA8D8, 0x223058);
+        } else if (kind == FxEntity.DIAMOND_STAGE) {
+            p.stars(40, 160, t, 0xFFFFFF);
+            p.aurora(37, t, 0x30FFB0, 0x6070FF);
+            p.sparks(Vec3d.ZERO, 7, 6, 90, t, 0xBFF4FF);
+        } else {
+            p.sparks(Vec3d.ZERO, 12, 9, 160, t, 0xFF8A20);
+            p.aurora(38, t, 0xFF3000, 0xFFA000);
+        }
         Random r = new Random(e.getId());
         Entity foe = e.world.getEntityById(e.targetId());
         Vec3d f = foe == null ? look.multiply(5) : new Vec3d(MathHelper.lerp(delta, foe.lastRenderX, foe.getX()),
@@ -151,13 +167,13 @@ final class Fx2 {
                     0.05, 0.05, 0.05, 0xFFFFFF, 230, true);
             m.push(); // белый пластиковый стул
             m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(-e.aimYaw() + 180));
-            p.tube(Models.v(0, 0.48, 0), Models.v(0, 0.56, 0), 0.46, 0.48, 12, 0xF4F4F4, 255, false);
+            p.tube(Models.v(0, 0.6, 0), Models.v(0, 0.69, 0), 0.46, 0.48, 12, 0xF4F4F4, 255, false);
             for (int i = 0; i < 4; i++) {
                 double x = i < 2 ? -1 : 1, z = i % 2 == 0 ? -1 : 1;
-                p.tube(Models.v(x * 0.4, 0, z * 0.4), Models.v(x * 0.28, 0.5, z * 0.28), 0.04, 0.06, 8, 0xE2E2E2, 255, false);
+                p.tube(Models.v(x * 0.4, 0, z * 0.4), Models.v(x * 0.28, 0.62, z * 0.28), 0.04, 0.06, 8, 0xE2E2E2, 255, false);
             }
-            for (int s : new int[]{-1, 1}) p.tube(Models.v(s * 0.36, 0.55, -0.28), Models.v(s * 0.36, 1.5, -0.45), 0.05, 0.05, 8, 0xF0F0F0, 255, false);
-            for (int i = 0; i < 3; i++) p.tube(Models.v(-0.38, 0.95 + i * 0.25, -0.36 - i * 0.04), Models.v(0.38, 0.95 + i * 0.25, -0.36 - i * 0.04),
+            for (int s : new int[]{-1, 1}) p.tube(Models.v(s * 0.36, 0.68, -0.28), Models.v(s * 0.36, 1.65, -0.45), 0.05, 0.05, 8, 0xF0F0F0, 255, false);
+            for (int i = 0; i < 3; i++) p.tube(Models.v(-0.38, 1.1 + i * 0.25, -0.36 - i * 0.04), Models.v(0.38, 1.1 + i * 0.25, -0.36 - i * 0.04),
                     0.07, 0.07, 8, 0xF4F4F4, 255, false);
             m.pop();
             if (t > 110 && t < 215) {
@@ -191,7 +207,8 @@ final class Fx2 {
                 p.ball(c, size, size, size, 0xFFB018, 255, true);
                 double pulse = 1 + 0.04 * Math.sin(t * 0.5);
                 p.ball(c, size * 1.12 * pulse, size * 1.12 * pulse, size * 1.12 * pulse, 0xFF7A08, 120, true);
-                p.ball(c, size * 1.4 * pulse, size * 1.4 * pulse, size * 1.4 * pulse, 0xFF3A00, 55, true);
+                p.halo(c, size * 1.5 * pulse, 0xFF4A00, 50);
+                p.rays(c, 14, size * 3.5, size * 0.16, 0xFFA020, t * 3);
                 for (int i = 0; i < 24; i++) { // пятна на поверхности
                     Vec3d dir = new Vec3d(Math.cos(i * 2.4 + t * 0.02), Math.sin(i * 1.7), Math.sin(i * 2.4 + t * 0.02)).normalize();
                     double s = size * (0.16 + 0.06 * Math.sin(t * 0.2 + i));

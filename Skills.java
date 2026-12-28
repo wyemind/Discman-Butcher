@@ -194,7 +194,7 @@ public final class Skills {
                 if (c.target.world != w) { end(p); return; }
                 Vec3d d = c.target.getPos().subtract(c.start);
                 float yaw = (float) Math.toDegrees(Math.atan2(d.z, d.x)) - 90;
-                double height = t < 60 ? t / 10.0 : t < 195 ? 6 : Math.max(0, 6 - (t - 195) / 4.0);
+                double height = t < 60 ? t / 10.0 : t < 190 ? 6 : Math.max(0, 6 - (t - 190) / 4.0);
                 move(p, c.start.add(0, height, 0), yaw);
                 if (t % 12 == 0 && t < 60) sound(p, SoundEvents.BLOCK_ANVIL_LAND, 0.6f);
                 if (t == 100) sound(p, SoundEvents.BLOCK_BEACON_ACTIVATE, 0.6f);

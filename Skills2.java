@@ -218,7 +218,8 @@ public final class Skills2 {
                 Vec3d far = c.start.add(look.multiply(12)), near = c.start.add(look.multiply(5));
                 float away = c.yaw + 180;
                 float face = t < 85 ? away : t < 180 ? c.yaw : away;
-                Skills.move(p, c.start, face);
+                double step = t < 80 ? 0 : t < 95 ? (t - 80) / 15.0 : t < 180 ? 1 : t < 195 ? 1 - (t - 180) / 15.0 : 0;
+                Skills.move(p, c.start.add(side.multiply(1.4 * step)), face);
                 hold(c, t < 75 ? far.add(near.subtract(far).multiply(t / 75.0)) : near);
                 if (t == 85) Skills.sound(p, SoundEvents.ITEM_ARMOR_EQUIP_DIAMOND, 0.6f);
                 if (t >= 110 && t <= 175 && t % 13 == 0) Skills.sound(p, SoundEvents.BLOCK_GLASS_PLACE, 0.5f + (t - 110) / 100f);

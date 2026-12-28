@@ -16,7 +16,8 @@ final class Models {
             Vec3d next = from.add(to.subtract(from).multiply(i / 10.0));
             if (i < 10) next = next.add(r.nextGaussian() * jitter, r.nextGaussian() * jitter, r.nextGaussian() * jitter);
             double w = width * (1 - i / 16.0);
-            p.beam(last, next, w, 0xFFFFFF, 0x4FB8FF);
+            p.beam(last, next, w, 0xFFFFFF, 0x3090FF);
+            if (i == 10) p.halo(to, width * 3, 0x4FB8FF, 60);
             if (i % 3 == 0) { // ветка
                 Vec3d end = next.add(r.nextGaussian() * jitter * 3, r.nextGaussian() * jitter * 2, r.nextGaussian() * jitter * 3);
                 p.tube(next, end, w * 0.3, 0, 5, 0xBFEAFF, 230, true);
@@ -30,6 +31,7 @@ final class Models {
         double pulse = 1 + 0.07 * Math.sin(t * 1.3);
         p.ball(c, r * 0.7 * pulse, r * 0.7 * pulse, r * 0.7 * pulse, 0x8FE8FF, 120, true);
         p.ball(c, r * pulse, r * pulse, r * pulse, 0x2A6CFF, 60, true);
+        p.halo(c, r * 1.4, 0x2060FF, 34);
         for (int i = 0; i < 3; i++) p.ring(c, r * (1.1 + i * 0.08), r * 0.025, 0.5 + i * 1.0 + t * 0.07, t * (0.11 + i * 0.05), 0x9FDCFF, 220);
         Random rnd = new Random((int) t * 31L);
         for (int i = 0; i < 7; i++) {
@@ -107,7 +109,7 @@ final class Models {
             p.box(q.x, q.y, q.z, 0.14, 0.62, 0.7, 0x1A100A);
             p.tube(q, q.add(side * 0.9, 0, 0), 0.19, 0.14, 8, 0x2C2C34, 255, false);
         }
-        double[][] masts = {{-2.2, 12.5}, {3.2, 10}};
+        double[][] masts = {{-2.2, 12.5}, {7.6, 10}};
         for (double[] mast : masts) {
             double z = mast[0], high = mast[1];
             p.tube(v(0, 0, z), v(0, high, z), 0.27, 0.13, 10, 0x5A3A1C, 255, false);

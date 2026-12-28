@@ -24,7 +24,7 @@ public final class CineCamera {
         c.options.setPerspective(Perspective.THIRD_PERSON_BACK);
     }
     public static void tick(MinecraftClient c) {
-        if (shot == 0) return;
+        if (shot == 0 || c.isPaused()) return;
         if (c.world == null || ++time >= length) {
             shot = 0;
             c.options.setPerspective(Perspective.FIRST_PERSON);
@@ -68,6 +68,7 @@ public final class CineCamera {
             Vec3d f = foe != null ? lerped(foe, delta) : at.add(face.multiply(3));
             float k = t / length;
             part = k < 0.25 ? 0 : k < 0.45 ? 1 : k < 0.86 ? 2 : 3;
+            if (shot == FxEntity.LAPIS_STAGE && part == 1) part = 0;
             if (shot == FxEntity.EMERALD_STAGE) {
                 double a = Math.atan2(face.z, face.x) + 0.5 - t * 0.008;
                 want = at.add(Math.cos(a) * 9, 2.5 + part * 0.5, Math.sin(a) * 9);

@@ -57,6 +57,18 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
         if (kind == FxEntity.COPPER) p.sky(42, 0x3A4668, 0x080C1C);
         else if (kind == FxEntity.AMETHYST) p.sky(42, 0x5A2A8A, 0x0C0418);
         else p.sky(42, 0xF2B84A, 0x5A2E06);
+        if (kind == FxEntity.COPPER) {
+            p.stars(41, 60, t, 0xBFD8FF);
+            p.sparks(Vec3d.ZERO, 4, 5, 80, t, 0x7FD0FF);
+            if ((int) t % 34 < 3) p.sky(41, 0x8FA8E8, 0x1A2450);
+        } else if (kind == FxEntity.AMETHYST) {
+            p.stars(40, 220, t, 0xF0D8FF);
+            p.aurora(36, t, 0xA040FF, 0x40D0FF);
+            p.sparks(Vec3d.ZERO, 5, 6, 90, t, 0xD8A8FF);
+        } else {
+            p.rays(new Vec3d(0, 30, 0), 18, 34, 1.8, 0xFFD860, t);
+            p.sparks(Vec3d.ZERO, 6, 9, 110, t, 0xFFE870);
+        }
         Random r = new Random(e.getId());
         for (int i = 0; i < 26; i++) {
             double a = r.nextDouble() * Math.PI * 2, far = 26 + r.nextDouble() * 9, high = 3 + r.nextDouble() * 16;
@@ -115,16 +127,16 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
             if (t > 62) {
                 double s = Math.min(0.9, (t - 62) * 0.05);
                 p.ball(meet, s, s, s, 0xFFFFFF, 255, true);
-                p.ball(meet, s * 1.8, s * 1.8, s * 1.8, 0xD8B8FF, 80, true);
+                p.halo(meet, s * 2.4, 0xB070FF, 70);
                 for (int i = 0; i < 2; i++) p.ring(meet, s * 2.2, 0.05, 1 + i * 1.3 + t * 0.1, t * 0.13, rainbow(t * 0.05f + i * 0.5f, 0.6f), 230);
                 if (t > 72) p.beam(meet, meet.add(face.multiply((t - 72) * 1.6)), 0.55, 0xFFFFFF, 0xC8A8FF);
             }
         } else if (kind == FxEntity.GOLD) {
-            double rise = Math.min(6, t / 10.0);
+            double rise = t < 60 ? t / 10.0 : t < 190 ? 6 : Math.max(0, 6 - (t - 190) / 4.0);
             for (int i = 0; i < 6; i++) { // восьмигранная башня
                 double top = rise - i, bottom = Math.max(-1, top - 1);
-                if (top <= -1) break;
-                double w = 1.1 + i * 0.22;
+                if (top <= -0.2) break;
+                double w = 1.1 + i * 0.22; // ширина яруса
                 p.tube(new Vec3d(0, bottom, 0), new Vec3d(0, top - 0.14, 0), w, w * 0.94, 8, i % 2 == 0 ? 0xE8B020 : 0xC8900C, 255, false);
                 p.tube(new Vec3d(0, top - 0.14, 0), new Vec3d(0, top, 0), w * 1.08, w * 1.08, 8, 0xFFE060, 255, false);
                 for (int k = 0; k < 8; k++) {
@@ -166,7 +178,7 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
                     p.ball(c.add(x, -1.3, 0.1), 0.38, 0.38, 0.38, 0xE8AC10, 255, false);
                 }
                 p.tube(c.add(1.7, 0.6, 0.3), c.add(1.2, -0.7, 1.4), 0.6, 0.45, 8, 0xF0B818, 255, false); // большой палец
-                p.ball(c, 3.2, 3.2, 3.2, 0xFFE060, 35, true);
+                p.halo(c, 3.4, 0xFFB010, 36);
             }
             if (t > 170) {
                 double d = Math.min(6.5, (t - 170) * 0.45);

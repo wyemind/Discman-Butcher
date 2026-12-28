@@ -1,5 +1,6 @@
 package discman.client;
 
+import java.util.Random;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
@@ -10,10 +11,10 @@ import net.minecraft.util.math.Matrix3f;
 import net.minecraft.util.math.Matrix4f;
 import net.minecraft.util.math.Vec3d;
 
-/** Маленький 3D-движок: грани, трубы, конусы, шары, с прозрачностью и освещением граней. */
+/** 3D-движок эффектов: гладкое освещение с бликами, фаски и настоящее свечение (сложение цветов). */
 final class Paint {
     private static final Identifier WHITE = new Identifier("discman", "textures/item/white.png");
-    private static final Vec3d SUN = new Vec3d(0.4, 0.85, 0.33).normalize();
+    private static final Vec3d SUN = new Vec3d(0.4, 0.82, 0.41).normalize();
     final MatrixStack m;
     private final VertexConsumerProvider v;
 
@@ -34,43 +35,101 @@ final class Paint {
         int bl = (int) ((a & 255) * (1 - k) + (b & 255) * k);
         return r << 16 | g << 8 | bl;
     }
-
-    /** Четырёхугольник с отдельным цветом на каждую пару вершин (для градиентов). */
-    void grad(Vec3d a, Vec3d b, Vec3d c, Vec3d d, int low, int high, int alpha) {
-        VertexConsumer out = v.getBuffer(alpha < 255 ? RenderLayer.getEntityTranslucent(WHITE)
-                : RenderLayer.getEntityCutoutNoCull(WHITE));
-        Matrix4f pos = m.peek().getPositionMatrix();
-        Matrix3f normal = m.peek().getNormalMatrix();
-        vertex(out, pos, normal, a, low, alpha);
-        vertex(out, pos, normal, b, low, alpha);
-        vertex(out, pos, normal, c, high, alpha);
-        vertex(out, pos, normal, d, high, alpha);
+    /** Цвет поверхности с нормалью n: тёплый свет, холодная тень и блик. */
+    private static int lit(int color, Vec3d n) {
+        double d = n.dotProduct(SUN);
+        int c = shade(color, (float) (0.56 + 0.5 * Math.max(0, d) + 0.08 * n.y));
+        if (d < 0) c = mix(c, 0x1A2450, -d * 0.22);
+        return mix(c, 0xFFFFFF, Math.pow(Math.max(0, d), 18) * 0.55);
     }
-    private void vertex(VertexConsumer out, Matrix4f pos, Matrix3f normal, Vec3d p, int color, int alpha) {
+
+    private void solid(Vec3d p, Matrix4f pos, Matrix3f normal, VertexConsumer out, int color, int alpha) {
         out.vertex(pos, (float) p.x, (float) p.y, (float) p.z)
                 .color(color >> 16 & 255, color >> 8 & 255, color & 255, alpha)
                 .texture(0, 0).overlay(OverlayTexture.DEFAULT_UV).light(15728880).normal(normal, 0, 1, 0).next();
     }
-    /** Светящаяся грань без теней. */
-    void glow(Vec3d a, Vec3d b, Vec3d c, Vec3d d, int color, int alpha) { grad(a, b, c, d, color, color, alpha); }
-    /** Грань с тенью по направлению. */
+    /** Четыре вершины, у каждой свой цвет. */
+    void quad4(Vec3d a, Vec3d b, Vec3d c, Vec3d d, int ca, int cb, int cc, int cd, int alpha) {
+        VertexConsumer out = v.getBuffer(alpha < 255 ? RenderLayer.getEntityTranslucent(WHITE)
+                : RenderLayer.getEntityCutoutNoCull(WHITE));
+        Matrix4f pos = m.peek().getPositionMatrix();
+        Matrix3f normal = m.peek().getNormalMatrix();
+        solid(a, pos, normal, out, ca, alpha);
+        solid(b, pos, normal, out, cb, alpha);
+        solid(c, pos, normal, out, cc, alpha);
+        solid(d, pos, normal, out, cd, alpha);
+    }
+    void grad(Vec3d a, Vec3d b, Vec3d c, Vec3d d, int low, int high, int alpha) {
+        quad4(a, b, c, d, low, low, high, high, alpha);
+    }
+    /** Свечение: полупрозрачное складывается с фоном, как блум. */
+    void glow(Vec3d a, Vec3d b, Vec3d c, Vec3d d, int color, int alpha) {
+        if (alpha >= 255) { quad4(a, b, c, d, color, color, color, color, 255); return; }
+        add(a, b, c, d, color, color, alpha, alpha);
+    }
+    /** Аддитивная грань с затуханием: у a,b прозрачность a1, у c,d прозрачность a2. */
+    void add(Vec3d a, Vec3d b, Vec3d c, Vec3d d, int low, int high, int a1, int a2) {
+        VertexConsumer out = v.getBuffer(RenderLayer.getLightning());
+        Matrix4f pos = m.peek().getPositionMatrix();
+        Vec3d[] q = {a, b, c, d};
+        for (int pass = 0; pass < 2; pass++) for (int i = 0; i < 4; i++) { // обе стороны
+            int k = pass == 0 ? i : 3 - i;
+            int color = k < 2 ? low : high;
+            out.vertex(pos, (float) q[k].x, (float) q[k].y, (float) q[k].z)
+                    .color(color >> 16 & 255, color >> 8 & 255, color & 255, k < 2 ? a1 : a2).next();
+        }
+    }
     void quad(Vec3d a, Vec3d b, Vec3d c, Vec3d d, int color, int alpha) {
         Vec3d n = c.subtract(a).crossProduct(d.subtract(b)).normalize();
-        float k = (float) (0.55 + 0.5 * Math.abs(n.dotProduct(SUN)));
-        int lit = shade(color, k);
-        grad(a, b, c, d, lit, lit, alpha);
+        if (n.dotProduct(SUN) < 0) n = n.multiply(-1);
+        int k = lit(color, n);
+        quad4(a, b, c, d, k, k, k, k, alpha);
     }
 
+    /** Брусок со скруглёнными краями (фаской). */
     void box(double x, double y, double z, double w, double h, double d, int color) {
-        Vec3d[] p = new Vec3d[8];
-        for (int i = 0; i < 8; i++) p[i] = new Vec3d(x + ((i & 1) == 0 ? -w : w) / 2,
-                y + ((i & 2) == 0 ? -h : h) / 2, z + ((i & 4) == 0 ? -d : d) / 2);
-        int[][] faces = {{0, 1, 3, 2}, {4, 5, 7, 6}, {0, 1, 5, 4}, {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 3, 7, 5}};
-        for (int[] f : faces) quad(p[f[0]], p[f[1]], p[f[2]], p[f[3]], color, 255);
+        double b = Math.min(w, Math.min(h, d)) * 0.14;
+        if (b < 0.008) b = 0;
+        Vec3d c = new Vec3d(x, y, z);
+        double[] half = {w / 2, h / 2, d / 2};
+        for (int axis = 0; axis < 3; axis++) for (int s : new int[]{-1, 1}) { // грани
+            int u = (axis + 1) % 3, t = (axis + 2) % 3;
+            Vec3d[] q = new Vec3d[4];
+            for (int i = 0; i < 4; i++) {
+                double[] p = new double[3];
+                p[axis] = s * half[axis];
+                p[u] = (i == 1 || i == 2 ? 1 : -1) * (half[u] - b);
+                p[t] = (i >= 2 ? 1 : -1) * (half[t] - b);
+                q[i] = c.add(p[0], p[1], p[2]);
+            }
+            double[] n = new double[3];
+            n[axis] = s;
+            int k = lit(color, new Vec3d(n[0], n[1], n[2]));
+            quad4(q[0], q[1], q[2], q[3], k, k, k, k, 255);
+        }
+        if (b == 0) return;
+        for (int axis = 0; axis < 3; axis++) for (int s : new int[]{-1, 1}) for (int r : new int[]{-1, 1}) { // рёбра
+            int u = (axis + 1) % 3, t = (axis + 2) % 3;
+            double[] a1 = new double[3], a2 = new double[3], b2 = new double[3], b1 = new double[3];
+            a1[axis] = b1[axis] = -(half[axis] - b);
+            a2[axis] = b2[axis] = half[axis] - b;
+            a1[u] = a2[u] = s * half[u];
+            a1[t] = a2[t] = r * (half[t] - b);
+            b1[u] = b2[u] = s * (half[u] - b);
+            b1[t] = b2[t] = r * half[t];
+            double[] n1 = new double[3], n2 = new double[3];
+            n1[u] = s;
+            n2[t] = r;
+            int k1 = lit(color, new Vec3d(n1[0], n1[1], n1[2])), k2 = lit(color, new Vec3d(n2[0], n2[1], n2[2]));
+            quad4(c.add(a1[0], a1[1], a1[2]), c.add(a2[0], a2[1], a2[2]), c.add(b2[0], b2[1], b2[2]), c.add(b1[0], b1[1], b1[2]),
+                    k1, k1, k2, k2, 255);
+        }
     }
 
-    /** Труба или конус от a до b с радиусами r1, r2; крышки закрыты. */
+    /** Труба или конус. Толстые трубы гладкие, шестигранники остаются гранёными (кристаллы). */
     void tube(Vec3d a, Vec3d b, double r1, double r2, int sides, int color, int alpha, boolean glow) {
+        boolean smooth = sides >= 8;
+        if (smooth && Math.max(r1, r2) > 0.3) sides = Math.max(sides, 18);
         Vec3d dir = b.subtract(a).normalize();
         Vec3d u = dir.crossProduct(Math.abs(dir.y) > 0.95 ? new Vec3d(1, 0, 0) : new Vec3d(0, 1, 0)).normalize();
         Vec3d w = dir.crossProduct(u);
@@ -81,73 +140,118 @@ final class Paint {
             Vec3d a1 = a.add(p.multiply(r1)), a2 = a.add(q.multiply(r1)), b1 = b.add(p.multiply(r2)), b2 = b.add(q.multiply(r2));
             if (glow) {
                 glow(a1, a2, b2, b1, color, alpha);
-                if (r1 > 0.02) glow(a, a1, a2, a, color, alpha);
-                if (r2 > 0.02) glow(b, b1, b2, b, color, alpha);
-            } else {
-                quad(a1, a2, b2, b1, color, alpha);
-                if (r1 > 0.02) quad(a, a1, a2, a, color, alpha);
-                if (r2 > 0.02) quad(b, b1, b2, b, color, alpha);
+                continue;
             }
+            if (smooth) {
+                int cp = lit(color, p), cq = lit(color, q);
+                quad4(a1, a2, b2, b1, cp, cq, cq, cp, alpha);
+            } else quad(a1, a2, b2, b1, color, alpha);
+            if (r1 > 0.02) quad(a, a1, a2, a, color, alpha);
+            if (r2 > 0.02) quad(b, b1, b2, b, color, alpha);
         }
     }
-    /** Светящийся брусок. */
-    void link(Vec3d a, Vec3d b, double w, int color) { tube(a, b, w / 2, w / 2, 6, color, 255, true); }
-    /** Луч: яркая сердцевина и два слоя свечения. */
+    void link(Vec3d a, Vec3d b, double w, int color) {
+        tube(a, b, w / 2, w / 2, 6, color, 255, true);
+        tube(a, b, w * 1.3, w * 1.3, 6, color, 60, true);
+    }
+    /** Луч: белая сердцевина и мягкий ореол из нескольких слоёв. */
     void beam(Vec3d a, Vec3d b, double r, int core, int aura) {
-        tube(a, b, r * 0.45, r * 0.45, 8, core, 255, true);
-        tube(a, b, r, r, 10, aura, 110, true);
-        tube(a, b, r * 1.7, r * 1.7, 10, aura, 45, true);
+        tube(a, b, r * 0.4, r * 0.4, 8, core, 255, true);
+        tube(a, b, r * 0.7, r * 0.7, 10, core, 110, true);
+        tube(a, b, r * 1.1, r * 1.1, 10, aura, 90, true);
+        tube(a, b, r * 1.8, r * 1.8, 10, aura, 35, true);
+        tube(a, b, r * 2.8, r * 2.8, 10, aura, 14, true);
     }
 
-    /** Эллипсоид. */
+    /** Эллипсоид с гладким освещением. Мелкие шарики рисуются проще. */
     void ball(Vec3d c, double rx, double ry, double rz, int color, int alpha, boolean glow) {
-        int rows = 8, cols = 14;
+        double size = Math.max(rx, Math.max(ry, rz));
+        int rows = size < 0.15 ? 4 : size < 0.6 ? 9 : 14, cols = size < 0.15 ? 6 : size < 0.6 ? 14 : 24;
         for (int i = 0; i < rows; i++) {
             double a = -Math.PI / 2 + Math.PI * i / rows, b = -Math.PI / 2 + Math.PI * (i + 1) / rows;
             for (int k = 0; k < cols; k++) {
                 double s = k * Math.PI * 2 / cols, t = (k + 1) * Math.PI * 2 / cols;
-                Vec3d p1 = c.add(Math.cos(a) * Math.cos(s) * rx, Math.sin(a) * ry, Math.cos(a) * Math.sin(s) * rz);
-                Vec3d p2 = c.add(Math.cos(a) * Math.cos(t) * rx, Math.sin(a) * ry, Math.cos(a) * Math.sin(t) * rz);
-                Vec3d p3 = c.add(Math.cos(b) * Math.cos(t) * rx, Math.sin(b) * ry, Math.cos(b) * Math.sin(t) * rz);
-                Vec3d p4 = c.add(Math.cos(b) * Math.cos(s) * rx, Math.sin(b) * ry, Math.cos(b) * Math.sin(s) * rz);
+                Vec3d n1 = new Vec3d(Math.cos(a) * Math.cos(s), Math.sin(a), Math.cos(a) * Math.sin(s));
+                Vec3d n2 = new Vec3d(Math.cos(a) * Math.cos(t), Math.sin(a), Math.cos(a) * Math.sin(t));
+                Vec3d n3 = new Vec3d(Math.cos(b) * Math.cos(t), Math.sin(b), Math.cos(b) * Math.sin(t));
+                Vec3d n4 = new Vec3d(Math.cos(b) * Math.cos(s), Math.sin(b), Math.cos(b) * Math.sin(s));
+                Vec3d p1 = c.add(n1.x * rx, n1.y * ry, n1.z * rz), p2 = c.add(n2.x * rx, n2.y * ry, n2.z * rz);
+                Vec3d p3 = c.add(n3.x * rx, n3.y * ry, n3.z * rz), p4 = c.add(n4.x * rx, n4.y * ry, n4.z * rz);
                 if (glow) glow(p1, p2, p3, p4, color, alpha);
-                else quad(p1, p2, p3, p4, color, alpha);
+                else quad4(p1, p2, p3, p4, lit(color, n1), lit(color, n2), lit(color, n3), lit(color, n4), alpha);
             }
         }
     }
+    /** Мягкое сияние вокруг точки. */
+    void halo(Vec3d c, double r, int color, int strength) {
+        ball(c, r * 0.6, r * 0.6, r * 0.6, color, strength, true);
+        ball(c, r, r, r, color, strength / 2, true);
+        ball(c, r * 1.5, r * 1.5, r * 1.5, color, strength / 4, true);
+    }
 
-    /** Кольцо; tilt наклоняет его вокруг оси X, spin крутит вокруг Y. */
     void ring(Vec3d c, double radius, double thick, double tilt, double spin, int color, int alpha) {
         Vec3d last = null;
-        for (int i = 0; i <= 24; i++) {
-            double a = i * Math.PI / 12;
+        for (int i = 0; i <= 40; i++) {
+            double a = i * Math.PI / 20;
             double x = Math.cos(a) * radius, y = Math.sin(a) * radius * Math.sin(tilt), z = Math.sin(a) * radius * Math.cos(tilt);
             Vec3d p = c.add(x * Math.cos(spin) - z * Math.sin(spin), y, x * Math.sin(spin) + z * Math.cos(spin));
-            if (last != null) tube(last, p, thick, thick, 5, color, alpha, true);
+            if (last != null) {
+                tube(last, p, thick, thick, 5, color, alpha, true);
+                tube(last, p, thick * 3, thick * 3, 5, color, alpha / 6, true);
+            }
             last = p;
         }
     }
 
-    /** Кристалл: шестигранная призма с острой вершиной. */
     void crystal(Vec3d base, Vec3d tip, double r, int color, int alpha) {
         Vec3d neck = base.add(tip.subtract(base).multiply(0.68));
         tube(base, neck, r * 0.8, r, 6, color, alpha, false);
         tube(neck, tip, r, 0, 6, mix(color, 0xFFFFFF, 0.45), alpha, false);
         tube(base, tip, r * 0.18, 0, 4, 0xFFFFFF, 200, true);
+        tube(base, tip, r * 1.5, 0, 6, color, 28, true);
     }
 
-    /** Гладкий купол-небо с градиентом снизу вверх. */
-    void sky(double radius, int low, int high) {
-        for (int i = -4; i < 10; i++) {
-            double a = Math.PI / 2 * i / 10, b = Math.PI / 2 * (i + 1) / 10;
-            int c1 = mix(low, high, i / 10.0), c2 = mix(low, high, (i + 1) / 10.0);
-            for (int k = 0; k < 32; k++) {
-                double s = k * Math.PI / 16, t = (k + 1) * Math.PI / 16;
-                grad(new Vec3d(Math.cos(a) * Math.cos(s), Math.sin(a), Math.cos(a) * Math.sin(s)).multiply(radius),
-                        new Vec3d(Math.cos(a) * Math.cos(t), Math.sin(a), Math.cos(a) * Math.sin(t)).multiply(radius),
-                        new Vec3d(Math.cos(b) * Math.cos(t), Math.sin(b), Math.cos(b) * Math.sin(t)).multiply(radius),
-                        new Vec3d(Math.cos(b) * Math.cos(s), Math.sin(b), Math.cos(b) * Math.sin(s)).multiply(radius), c1, c2, 255);
+    /** Мерцающие звёзды на куполе. */
+    void stars(double radius, int count, float t, int color) {
+        Random r = new Random(count * 7919L);
+        for (int i = 0; i < count; i++) {
+            double a = r.nextDouble() * Math.PI * 2, b = r.nextDouble() * 1.35 + 0.05;
+            Vec3d c = new Vec3d(Math.cos(b) * Math.cos(a), Math.sin(b), Math.cos(b) * Math.sin(a)).multiply(radius);
+            double s = (0.08 + r.nextDouble() * 0.16) * (0.7 + 0.3 * Math.sin(t * 0.15 + i));
+            ball(c, s, s, s, color, 230, true);
+        }
+    }
+    /** Ленты северного сияния. */
+    void aurora(double radius, float t, int low, int high) {
+        for (int band = 0; band < 3; band++) {
+            Vec3d lastA = null, lastB = null;
+            for (int i = 0; i <= 64; i++) {
+                double a = i * Math.PI / 32;
+                double y = 9 + band * 5 + Math.sin(a * 3 + t * 0.04 + band) * 2.4;
+                Vec3d p = new Vec3d(Math.cos(a) * radius, y, Math.sin(a) * radius);
+                Vec3d q = p.add(0, 5 + Math.sin(a * 7 - t * 0.09 + band * 2) * 2, 0);
+                if (lastA != null) add(lastA, p, q, lastB, low, high, 110 - band * 20, 0);
+                lastA = p;
+                lastB = q;
             }
+        }
+    }
+    /** Расходящиеся столбы света. */
+    void rays(Vec3d from, int count, double length, double width, int color, float t) {
+        for (int i = 0; i < count; i++) {
+            double a = i * Math.PI * 2 / count + t * 0.012;
+            Vec3d side = new Vec3d(-Math.sin(a), 0, Math.cos(a)).multiply(width);
+            Vec3d end = from.add(Math.cos(a) * length * 0.5, -length, Math.sin(a) * length * 0.5);
+            add(from, from, end.add(side), end.subtract(side), color, color, 90, 0);
+        }
+    }
+    /** Искры, поднимающиеся от земли по спирали. */
+    void sparks(Vec3d c, double radius, double height, int count, float t, int color) {
+        for (int i = 0; i < count; i++) {
+            double k = (t * 0.02 + i * 0.6180339) % 1.0;
+            double a = i * 2.39996 + t * 0.03, r = radius * (0.35 + 0.65 * ((i * 0.37) % 1.0));
+            Vec3d p = c.add(Math.cos(a) * r, k * height, Math.sin(a) * r);
+            tube(p, p.add(0, 0.35 * (1 - k) + 0.05, 0), 0.035 * (1 - k) + 0.008, 0, 4, color, 220, true);
         }
     }
 }
