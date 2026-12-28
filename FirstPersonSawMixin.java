@@ -21,10 +21,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Пила от первого лица с тремя полноценными типами взмаха на музыкальный бит. */
+/** Three clear beat attacks: right cut, overhead chop, left cut. */
 @Mixin(HeldItemRenderer.class)
 public class FirstPersonSawMixin {
-    @Unique private float discman$attack;
     @Unique private long discman$last;
 
     @Inject(method = "renderFirstPersonItem", at = @At("HEAD"), cancellable = true)
@@ -35,56 +34,45 @@ public class FirstPersonSawMixin {
         ci.cancel();
 
         long now = Util.getMeasuringTimeMs();
-        float step = Math.min(1.0f, (now - discman$last) / 120.0f);
-        discman$last = now;
         boolean cutting = MinecraftClient.getInstance().options.attackKey.isPressed();
-        discman$attack += ((cutting ? 1.0f : 0.0f) - discman$attack) * step;
-
-        float idle = discman$attack;
         float hit = cutting ? SawSwing.amount() : 0.0f;
-        int type = SawSwing.style();
+        int style = SawSwing.style();
         float time = now / 1000.0f;
         float motor = cutting ? 1.0f : 0.25f;
-        float x = 0.46f - 0.10f * idle;
-        float y = -0.43f - equip * 0.6f + 0.025f * idle;
-        float z = -0.82f - 0.08f * idle;
-        float yaw = 101.0f + 5.0f * idle;
-        float roll = 18.0f - 5.0f * idle;
-        float pitchRot = -8.0f * idle;
 
+        float x = 0.46f, y = -0.43f - equip * 0.6f, z = -0.82f;
+        float yaw = 101.0f, roll = 18.0f, pitchRot = 0.0f;
         if (hit > 0.001f) {
-            if (type == 0) { // широкий рубящий взмах по диагонали
-                x -= 0.34f * hit;
-                y += 0.12f * hit;
-                z -= 0.07f * hit;
+            if (style == 0) { // slash from the right across the body
+                x -= 0.48f * hit;
                 yaw -= 34.0f * hit;
-                roll += 66.0f * hit;
+                roll += 72.0f * hit;
                 pitchRot += 34.0f * hit;
-            } else if (type == 1) { // мощный замах снизу вверх
-                x -= 0.13f * hit;
-                y += 0.42f * hit;
-                z += 0.02f * hit;
-                yaw -= 12.0f * hit;
+                z -= 0.05f * hit;
+            } else if (style == 1) { // overhead chop: raise, then drive down
+                x -= 0.06f * hit;
+                y -= 0.43f * hit;
+                z += 0.12f * hit;
+                yaw -= 5.0f * hit;
+                roll -= 12.0f * hit;
+                pitchRot += 88.0f * hit;
+            } else { // slash from the left across to the right
+                x += 0.48f * hit;
+                yaw += 34.0f * hit;
                 roll -= 72.0f * hit;
-                pitchRot -= 42.0f * hit;
-            } else { // прямой укол вперёд
-                x -= 0.035f * hit;
-                y += 0.015f * hit;
-                z += 0.52f * hit;
-                yaw -= 7.0f * hit;
-                roll -= 5.0f * hit;
-                pitchRot -= 14.0f * hit;
+                pitchRot += 34.0f * hit;
+                z -= 0.05f * hit;
             }
         }
 
         float trackTilt = MathHelper.sin(MathHelper.clamp((now - DiscPlayer.changedAt) / 700.0f, 0, 1) * (float) Math.PI);
         float motorWobble = (float) Math.sin(time * 48.0) * 0.006f * motor;
         m.push();
-        m.translate(x + motorWobble, y + MathHelper.sin(time * 19.0f) * 0.006f * motor, z);
+        m.translate(x + motorWobble, y, z);
         m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(yaw));
         m.multiply(Vec3f.POSITIVE_Z.getDegreesQuaternion(roll));
         m.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(pitchRot - 42.0f * trackTilt));
-        float scale = 0.90f + hit * 0.07f;
+        float scale = 0.92f + hit * 0.10f;
         m.scale(scale, scale, scale);
         MinecraftClient.getInstance().getItemRenderer().renderItem(p, item, ModelTransformation.Mode.NONE, false,
                 m, v, p.world, light, OverlayTexture.DEFAULT_UV, p.getId());

@@ -8,18 +8,17 @@ import net.minecraft.client.gui.DrawableHelper;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.MathHelper;
 
-/** Музыкальный эквалайзер по краям, граффити-логотип и светящийся quickbar. */
+/** Combo graffiti, beat-reactive quickbar and edge equalizer. No image texture or panel widget. */
 public final class SawHud extends DrawableHelper {
     private static volatile int points, combo, bestCombo, targetTicks;
+    private static volatile int recentGain;
+    private static volatile long gainAt, comboPopAt;
     private static volatile float multiplier = 1.0f;
-    private static long scorePopAt, comboPopAt;
     private static boolean registered;
-
-    private static final Identifier COMBO_TAG = new Identifier("discman", "textures/gui/combo_tag.png");
+    private static final int[] PAINT = {0xFFFF3F9B, 0xFF31C8FF, 0xFF9DFF3F, 0xFFFFD64A, 0xFFB05AFF};
 
     private SawHud() {}
 
@@ -31,7 +30,11 @@ public final class SawHud extends DrawableHelper {
 
     public static void update(int newPoints, int newCombo, int newBest, float newMultiplier, int newTargetTicks) {
         long now = Util.getMeasuringTimeMs();
-        if (newPoints > points) scorePopAt = now;
+        int gain = Math.max(0, newPoints - points);
+        if (gain > 0) {
+            recentGain = now - gainAt < 380L ? recentGain + gain : gain;
+            gainAt = now;
+        }
         if (newCombo != combo) comboPopAt = now;
         points = Math.max(0, newPoints);
         combo = Math.max(0, newCombo);
@@ -63,7 +66,7 @@ public final class SawHud extends DrawableHelper {
         renderEdgeEqualizer(matrices, width, height, now, pulse, cutting);
         ComboAura.renderEdge(matrices, width, height, auraTier());
         renderQuickbar(matrices, width, height, now, pulse);
-        renderGraffitiScore(matrices, client, width, now);
+        renderGraffitiCombo(matrices, client, width, now);
     }
 
     private static float beatPulse(long now) {
@@ -74,101 +77,117 @@ public final class SawHud extends DrawableHelper {
     private static void renderEdgeEqualizer(MatrixStack matrices, int width, int height, long now,
                                             float pulse, boolean cutting) {
         int maxBarWidth = Math.max(2, width / 6);
-        int barHeight = 5, gap = 3;
-        int step = barHeight + gap;
-        int bars = Math.max(1, (height - 24) / step);
+        int step = 8, bars = Math.max(1, (height - 24) / step);
         for (int i = 0; i < bars; i++) {
             float wave = (float) (0.5 + 0.5 * Math.sin(now * 0.014 + i * 0.48));
-            float energy = Math.min(1.0f, 0.05f + pulse * 0.88f + wave * 0.12f + (cutting ? 0.08f : 0.0f));
+            float energy = Math.min(1.0f, 0.04f + pulse * 0.90f + wave * 0.10f + (cutting ? 0.06f : 0.0f));
             int barWidth = Math.min(maxBarWidth, Math.max(2, Math.round(maxBarWidth * energy)));
             int y = 12 + i * step;
-            float hue = DiscPlayer.playing()
-                    ? DiscPlayer.hue + i * 0.003f
-                    : (i / (float) Math.max(1, bars) + now * 0.000045f);
-            int rgb = hsv(hue, 0.88f, 0.94f);
-            int color = 0x64000000 | rgb;
-            fill(matrices, 3, y, 3 + barWidth, y + barHeight, color);
-            fill(matrices, width - 3 - barWidth, y, width - 3, y + barHeight, color);
-            int shine = 0x98000000 | hsv(hue + 0.035f, 0.35f, 1.0f);
+            float hue = DiscPlayer.playing() ? DiscPlayer.hue + i * 0.003f
+                    : i / (float) Math.max(1, bars) + now * 0.000045f;
+            int rgb = hsv(hue, 0.90f, 0.96f);
+            int color = 0x6A000000 | rgb;
+            fill(matrices, 3, y, 3 + barWidth, y + 5, color);
+            fill(matrices, width - 3 - barWidth, y, width - 3, y + 5, color);
+            int shine = 0xA0000000 | hsv(hue + 0.035f, 0.35f, 1.0f);
             fill(matrices, 3, y, Math.min(3 + barWidth, 10), y + 1, shine);
             fill(matrices, width - 10, y, width - 3, y + 1, shine);
         }
     }
 
-    /** Обводка штатной панели из девяти слотов поверх хотбара, не закрывая предметы. */
+    /** Only the nine real hotbar cells get a beat flash. */
     private static void renderQuickbar(MatrixStack matrices, int width, int height, long now, float pulse) {
         int left = (width - 182) / 2;
         int top = height - 22;
-        int sweep = DiscPlayer.playing()
-                ? Math.floorMod(DiscPlayer.beatSerial, 9)
+        int beatSlot = DiscPlayer.playing() ? Math.floorMod(DiscPlayer.beatSerial, 9)
                 : Math.floorMod((int) (now / 500L), 9);
-        float baseHue = DiscPlayer.playing() ? DiscPlayer.hue : now * 0.00013f;
+        float hue = DiscPlayer.playing() ? DiscPlayer.hue : now * 0.00013f;
         for (int i = 0; i < 9; i++) {
-            int x = left + 1 + i * 20;
-            int y = top + 1;
-            int rgb = hsv(baseHue + i * 0.045f + pulse * 0.035f, 0.92f, 0.72f + pulse * 0.28f);
-            int alpha = 70 + Math.round(pulse * 120.0f);
+            int x = left + 1 + i * 20, y = top + 1;
+            int rgb = hsv(hue + i * 0.045f + pulse * 0.035f, 0.95f, 0.72f + pulse * 0.28f);
+            int alpha = 68 + Math.round(pulse * 135.0f);
             int tint = (alpha << 24) | rgb;
             fill(matrices, x, y, x + 18, y + 2, tint);
             fill(matrices, x, y + 17, x + 18, y + 19, tint);
             fill(matrices, x, y + 2, x + 2, y + 17, tint);
             fill(matrices, x + 16, y + 2, x + 18, y + 17, tint);
-            if (i == sweep) {
-                int flash = (Math.min(230, alpha + 50) << 24) | 0xFFFFFF;
+            if (i == beatSlot) {
+                int flash = (Math.min(235, alpha + 42) << 24) | 0xFFFFFF;
                 fill(matrices, x + 3, y + 3, x + 15, y + 5, flash);
                 fill(matrices, x + 3, y + 14, x + 15, y + 16, flash);
             }
         }
     }
 
-    private static void renderGraffitiScore(MatrixStack matrices, MinecraftClient client, int width, long now) {
-        int panelWidth = Math.min(258, width - 12);
-        int left = (width - panelWidth) / 2;
-        int top = 7;
-        int logoWidth = Math.min(150, panelWidth - 104);
-        int logoHeight = logoWidth * 43 / 128;
+    /** Large hand-painted tag: no vanilla menu plate and no stretched/mis-sized PNG. */
+    private static void renderGraffitiCombo(MatrixStack matrices, MinecraftClient client, int width, long now) {
+        int left = width / 2 - 112;
+        int top = 9;
+        long age = now - comboPopAt;
+        float pop = age >= 190L ? 1.0f : 1.0f + 0.18f * (1.0f - Math.max(0L, age) / 190.0f);
 
-        // Настоящий нарисованный graffiti PNG вместо прямоугольной панели и стандартного заголовка.
-        client.getTextureManager().bindTexture(COMBO_TAG);
-        DrawableHelper.drawTexture(matrices, left, top, logoWidth, logoHeight,
-                0.0f, 0.0f, 128, 43, 128, 43);
+        // Paint splashes and an aggressive underline frame the lettering without a panel.
+        fill(matrices, left - 5, top + 10, left + 4, top + 23, 0xAAFF3F9B);
+        fill(matrices, left + 72, top + 2, left + 93, top + 7, 0xAA31C8FF);
+        fill(matrices, left + 83, top + 27, left + 111, top + 31, 0xAA9DFF3F);
+        fill(matrices, left + 14, top + 32, left + 100, top + 35, 0xBBFFD64A);
+        fill(matrices, left + 18, top + 36, left + 24, top + 42, 0xAAFF3F9B);
+        fill(matrices, left + 91, top + 34, left + 95, top + 41, 0xAA31C8FF);
 
-        int textX = left + logoWidth - 2;
+        String word = "COMBO";
+        int pen = left;
+        for (int i = 0; i < word.length(); i++) {
+            String glyph = word.substring(i, i + 1);
+            int color = PAINT[i % PAINT.length];
+            matrices.push();
+            matrices.translate(pen, top + (i % 2 == 0 ? 2 : 0), 0);
+            matrices.scale(2.55f * pop, 2.55f * pop, 1.0f);
+            client.textRenderer.draw(matrices, glyph, -2, 1, 0xFF080B18);
+            client.textRenderer.draw(matrices, glyph, 2, -1, 0xFF080B18);
+            client.textRenderer.draw(matrices, glyph, 0, 0, 0xFFFFFFFF);
+            client.textRenderer.drawWithShadow(matrices, glyph, 0, 0, color);
+            matrices.pop();
+            pen += Math.round((client.textRenderer.getWidth(glyph) + 2) * 2.55f);
+        }
+
+        int countX = Math.max(pen + 7, width / 2 + 19);
         String count = Integer.toString(combo);
-        long comboAge = now - comboPopAt;
-        float comboPop = comboAge >= 180L ? 1.0f : 1.0f + 0.22f * (1.0f - Math.max(0.0f, comboAge) / 180.0f);
-        int mainColor = hsv(DiscPlayer.playing() ? DiscPlayer.hue + 0.08f : 0.54f, 0.72f, 1.0f);
-
         matrices.push();
-        matrices.translate(textX, top + 9, 0);
-        matrices.scale(2.05f * comboPop, 2.05f * comboPop, 1.0f);
-        client.textRenderer.draw(matrices, count, -1, 1, 0xFF11111D);
-        client.textRenderer.draw(matrices, count, 1, -1, 0xFF11111D);
+        matrices.translate(countX, top + 1, 0);
+        matrices.scale(2.45f * pop, 2.45f * pop, 1.0f);
+        client.textRenderer.draw(matrices, count, -2, 1, 0xFF07111D);
+        client.textRenderer.draw(matrices, count, 2, -1, 0xFF07111D);
         client.textRenderer.draw(matrices, count, 0, 0, 0xFFFFFFFF);
-        client.textRenderer.drawWithShadow(matrices, count, 0, 0, mainColor);
+        client.textRenderer.drawWithShadow(matrices, count, 0, 0,
+                hsv(DiscPlayer.playing() ? DiscPlayer.hue + 0.08f : 0.53f, 0.76f, 1.0f));
         matrices.pop();
 
         String multiplierText = multiplier > 1.01f
                 ? String.format(java.util.Locale.ROOT, "x%.1f", multiplier) : "";
-        int numberWidth = Math.round(client.textRenderer.getWidth(count) * 2.05f);
+        int countWidth = Math.round(client.textRenderer.getWidth(count) * 2.45f);
         if (!multiplierText.isEmpty()) {
-            client.textRenderer.drawWithShadow(matrices, multiplierText, textX + numberWidth + 4,
-                    top + 17, 0xFFFFD83D);
+            client.textRenderer.drawWithShadow(matrices, multiplierText, countX + countWidth + 5,
+                    top + 11, 0xFFFFD64A);
         }
 
-        String scoreText = "+" + points;
-        long scoreAge = now - scorePopAt;
-        float scorePop = scoreAge >= 230L ? 1.0f : 1.0f + 0.26f * (1.0f - Math.max(0.0f, scoreAge) / 230.0f);
-        matrices.push();
-        matrices.translate(textX + 1, top + logoHeight - 2, 0);
-        matrices.scale(1.18f * scorePop, 1.18f * scorePop, 1.0f);
-        client.textRenderer.draw(matrices, scoreText, -1, 1, 0xFF11111D);
-        client.textRenderer.drawWithShadow(matrices, scoreText, 0, 0, 0xFF9CFF3D);
-        matrices.pop();
-
+        long gainAge = now - gainAt;
+        if (recentGain > 0 && gainAge < 720L) {
+            float fade = Math.max(0.0f, 1.0f - gainAge / 720.0f);
+            float rise = Math.min(10.0f, gainAge / 42.0f);
+            String gain = "+" + recentGain;
+            matrices.push();
+            matrices.translate(countX + 1, top + 31 - rise, 0);
+            matrices.scale(1.45f, 1.45f, 1.0f);
+            int alpha = MathHelper.clamp(Math.round(255.0f * fade), 0, 255);
+            int dark = (alpha << 24) | 0x00101620;
+            int green = (alpha << 24) | 0x009DFF3F;
+            client.textRenderer.draw(matrices, gain, -1, 1, dark);
+            client.textRenderer.drawWithShadow(matrices, gain, 0, 0, green);
+            matrices.pop();
+        }
     }
 
-    /** Перелив быстро доступных девяти ячеек в экране инвентаря также привязан к аудиопику. */
+    /** Inventory hotbar row only; armor and crafting slots are deliberately excluded. */
     public static void renderInventory(MatrixStack matrices, HandledScreen<?> screen) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (!(screen instanceof InventoryScreen) || client.player == null
@@ -180,8 +199,7 @@ public final class SawHud extends DrawableHelper {
         int y = area.discman$getY() + 141;
         long now = Util.getMeasuringTimeMs();
         float pulse = beatPulse(now);
-        int sweep = DiscPlayer.playing()
-                ? Math.floorMod(DiscPlayer.beatSerial, 9)
+        int sweep = DiscPlayer.playing() ? Math.floorMod(DiscPlayer.beatSerial, 9)
                 : Math.floorMod((int) (now / 500L), 9);
         float baseHue = DiscPlayer.playing() ? DiscPlayer.hue : now * 0.00013f;
         for (int i = 0; i < 9; i++) {

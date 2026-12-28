@@ -47,6 +47,14 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
                 p.ball(from, w * 1.8, w * 1.8, w * 1.8, 0xFFFFFF, 90, true);
             }
             case FxEntity.COPPER, FxEntity.AMETHYST, FxEntity.GOLD -> stage(e, p, t, delta, here);
+            case FxEntity.EMERALD_STAGE -> {
+                Fx2.render(e, p, t, delta, here);
+                emeraldAccent(p, t);
+            }
+            case FxEntity.NETHER_STAGE -> {
+                Fx2.render(e, p, t, delta, here);
+                netheriteAccent(p, t);
+            }
             default -> Fx2.render(e, p, t, delta, here);
         }
         super.render(e, yaw, delta, m, v, light);
@@ -56,7 +64,7 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
         int kind = e.kind();
         if (kind == FxEntity.COPPER) p.sky(42, 0x3A4668, 0x080C1C);
         else if (kind == FxEntity.AMETHYST) p.sky(42, 0x5A2A8A, 0x0C0418);
-        else p.sky(42, 0x24172F, 0xD6A448);
+        else p.sky(42, 0x100D22, 0x342344);
         if (kind == FxEntity.COPPER) {
             p.stars(41, 60, t, 0xBFD8FF);
             p.sparks(Vec3d.ZERO, 4, 5, 80, t, 0x7FD0FF);
@@ -206,6 +214,41 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
                 p.ring(f.add(0, 0.3, 0), d, 0.3, 0, 0, 0xFFE14D, 235);
                 p.ring(f.add(0, 0.8, 0), d * 0.7, 0.15, 0, 0, 0xFFFFFF, 180);
             }
+        }
+    }
+
+    /** Layered emerald glass, pale jade highlights and a living green pulse. */
+    private void emeraldAccent(Paint p, float t) {
+        p.ring(new Vec3d(0, 0.10, 0), 4.2, 0.075, 0, t * 0.018, 0x6DDBA2, 185);
+        p.ring(new Vec3d(0, 0.14, 0), 3.35, 0.035, 0, -t * 0.026, 0xD4FFE6, 165);
+        p.ring(new Vec3d(0, 0.18, 0), 2.35, 0.045, 0.08, t * 0.032, 0x2BBF78, 195);
+        p.halo(new Vec3d(0, 1.5, 0), 2.0 + 0.12 * Math.sin(t * 0.08), 0x3CE39B, 25);
+        for (int i = 0; i < 8; i++) {
+            double a = i * Math.PI / 4.0 + t * 0.012;
+            Vec3d base = new Vec3d(Math.cos(a) * 3.0, 0.12, Math.sin(a) * 3.0);
+            Vec3d tip = base.add(Math.cos(a) * 0.42, 1.2 + (i % 3) * 0.32, Math.sin(a) * 0.42);
+            p.tube(base, base.add(0, 0.72, 0), 0.15, 0.11, 8, 0x315A45, 235, false);
+            p.crystal(base.add(0, 0.58, 0), tip, 0.22, i % 2 == 0 ? 0x42D98C : 0xA8F5C9, 235);
+            p.tube(base.add(0, 0.18, 0), base.add(Math.cos(a + 0.35) * 0.55, 0.78, Math.sin(a + 0.35) * 0.55),
+                    0.035, 0.012, 5, 0xD5F9A8, 205, true);
+        }
+    }
+
+    /** Obsidian, iron and restrained magma seams give netherite its own layered silhouette. */
+    private void netheriteAccent(Paint p, float t) {
+        p.ring(new Vec3d(0, 0.10, 0), 4.0, 0.10, 0, -t * 0.016, 0x30293C, 220);
+        p.ring(new Vec3d(0, 0.13, 0), 3.45, 0.045, 0, t * 0.024, 0xB34C46, 190);
+        p.ring(new Vec3d(0, 0.17, 0), 2.55, 0.035, 0.12, -t * 0.034, 0xE08A58, 165);
+        p.halo(new Vec3d(0, 1.1, 0), 1.7 + 0.10 * Math.sin(t * 0.09), 0x8E3345, 20);
+        for (int i = 0; i < 8; i++) {
+            double a = i * Math.PI / 4.0 - t * 0.009;
+            double radius = 2.75 + 0.18 * Math.sin(t * 0.05 + i);
+            Vec3d base = new Vec3d(Math.cos(a) * radius, 0.12, Math.sin(a) * radius);
+            Vec3d tip = base.add(Math.cos(a) * 0.35, 1.4 + (i % 3) * 0.28, Math.sin(a) * 0.35);
+            p.tube(base, base.add(0, 0.92, 0), 0.19, 0.14, 8, 0x25232D, 245, false);
+            p.tube(base.add(0, 0.16, 0), base.add(0, 0.95, 0), 0.12, 0.09, 8, 0x777783, 245, false);
+            p.crystal(base.add(0, 0.8, 0), tip, 0.18, i % 2 == 0 ? 0xA64A51 : 0xB5A4B5, 225);
+            p.tube(base.add(0, 0.22, 0), base.add(0, 0.78, 0), 0.035, 0.02, 5, 0xF09A62, 215, true);
         }
     }
 
