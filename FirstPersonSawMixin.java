@@ -45,7 +45,7 @@ public class FirstPersonSawMixin {
         boolean beatEdge = beat > 0.62f && !discman$wasBeat;
         if (cutting && beatEdge) discman$beatSwing = 1.0f;
         discman$wasBeat = cutting && beat > 0.42f;
-        discman$beatSwing *= (float) Math.exp(-step * 15.0f);
+        discman$beatSwing *= (float) Math.exp(-step * 0.95f);
         float kick = cutting ? discman$beatSwing : 0.0f;
         float change = MathHelper.clamp((now - DiscPlayer.changedAt) / 700f, 0, 1);
         float tilt = MathHelper.sin(change * (float) Math.PI); // наклон при смене песни
