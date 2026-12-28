@@ -254,4 +254,18 @@ final class Paint {
             tube(p, p.add(0, 0.35 * (1 - k) + 0.05, 0), 0.035 * (1 - k) + 0.008, 0, 4, color, 220, true);
         }
     }
+    /** Гладкий купол-небо с градиентом снизу вверх. */
+    void sky(double radius, int low, int high) {
+        for (int i = -4; i < 10; i++) {
+            double a = Math.PI / 2 * i / 10, b = Math.PI / 2 * (i + 1) / 10;
+            int c1 = mix(low, high, i / 10.0), c2 = mix(low, high, (i + 1) / 10.0);
+            for (int k = 0; k < 32; k++) {
+                double s = k * Math.PI / 16, t = (k + 1) * Math.PI / 16;
+                grad(new Vec3d(Math.cos(a) * Math.cos(s), Math.sin(a), Math.cos(a) * Math.sin(s)).multiply(radius),
+                        new Vec3d(Math.cos(a) * Math.cos(t), Math.sin(a), Math.cos(a) * Math.sin(t)).multiply(radius),
+                        new Vec3d(Math.cos(b) * Math.cos(t), Math.sin(b), Math.cos(b) * Math.sin(t)).multiply(radius),
+                        new Vec3d(Math.cos(b) * Math.cos(s), Math.sin(b), Math.cos(b) * Math.sin(s)).multiply(radius), c1, c2, 255);
+            }
+        }
+    }
 }
