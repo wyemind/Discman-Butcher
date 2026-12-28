@@ -168,7 +168,7 @@ public class Discman implements ModInitializer {
             // The saw is a sustained weapon: each confirmed contact can score, not just the first hit.
             e.timeUntilRegen = 0;
             if (e.damage(DamageSource.player(p), 6 * Skills.boost(p))) {
-                if (!e.getUuid().equals(score.activeTarget) || now - score.targetSince > 10) {
+                if (!e.getUuid().equals(score.activeTarget)) {
                     score.activeTarget = e.getUuid();
                     score.targetSince = now;
                 }
