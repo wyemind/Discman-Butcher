@@ -126,12 +126,12 @@ public final class SawHud extends DrawableHelper {
         int left = (width - panelWidth) / 2;
         int top = 7;
         int logoWidth = Math.min(150, panelWidth - 104);
-        int logoHeight = logoWidth * 64 / 192;
+        int logoHeight = logoWidth * 43 / 128;
 
         // Настоящий нарисованный graffiti PNG вместо прямоугольной панели и стандартного заголовка.
         client.getTextureManager().bindTexture(COMBO_TAG);
         DrawableHelper.drawTexture(matrices, left, top, logoWidth, logoHeight,
-                0.0f, 0.0f, 192, 64, 192, 64);
+                0.0f, 0.0f, 128, 43, 128, 43);
 
         int textX = left + logoWidth - 2;
         String count = Integer.toString(combo);
@@ -166,11 +166,6 @@ public final class SawHud extends DrawableHelper {
         client.textRenderer.drawWithShadow(matrices, scoreText, 0, 0, 0xFF9CFF3D);
         matrices.pop();
 
-        if (bestCombo > combo && bestCombo > 0) {
-            String best = "BEST " + bestCombo;
-            client.textRenderer.drawWithShadow(matrices, best, left + panelWidth - client.textRenderer.getWidth(best),
-                    top + logoHeight + 3, 0xFFDDE7F5);
-        }
     }
 
     /** Перелив быстро доступных девяти ячеек в экране инвентаря также привязан к аудиопику. */
