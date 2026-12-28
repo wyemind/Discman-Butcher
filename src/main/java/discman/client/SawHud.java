@@ -133,7 +133,7 @@ public final class SawHud extends DrawableHelper {
             int x = left + 18 + Math.floorMod(i * 29 + flick * (i % 2 == 0 ? 1 : -1), Math.max(1, panelWidth - 36));
             int y = top + 5 + Math.floorMod(i * 11 + flick, 33);
             int paint = GRAFFITI[(theme + i) % GRAFFITI.length];
-            fill(matrices, x, y, x + (i % 3 + 1), y + 2, 0xA0000000 | paint);
+            fill(matrices, x, y, x + (i % 3 + 1), y + 2, 0xA0000000 | (paint & 0x00FFFFFF));
         }
     }
 
