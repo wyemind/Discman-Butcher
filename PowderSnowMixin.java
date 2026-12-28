@@ -25,8 +25,8 @@ public class PowderSnowMixin {
     @Inject(method = "collidesWith", at = @At("HEAD"), cancellable = true)
     private void discman$phaseThrough(Entity other, CallbackInfoReturnable<Boolean> cir) {
         Entity self = (Entity) (Object) this;
-        if ((self instanceof PlayerEntity caster && Skills.isPhasing(caster) && other instanceof net.minecraft.entity.LivingEntity)
-                || (other instanceof PlayerEntity caster && Skills.isPhasing(caster) && self instanceof net.minecraft.entity.LivingEntity)) {
+        if ((self instanceof PlayerEntity selfCaster && Skills.isPhasing(selfCaster) && other instanceof net.minecraft.entity.LivingEntity)
+                || (other instanceof PlayerEntity otherCaster && Skills.isPhasing(otherCaster) && self instanceof net.minecraft.entity.LivingEntity)) {
             cir.setReturnValue(false);
         }
     }
