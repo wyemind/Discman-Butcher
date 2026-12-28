@@ -2,6 +2,7 @@ package discman.mixin;
 
 import discman.Discman;
 import discman.client.DiscPlayer;
+import discman.client.SawSwing;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.render.OverlayTexture;
@@ -20,13 +21,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Свой вид от первого лица: пила снизу справа, клинком вперёд. */
+/** Пила от первого лица с тремя полноценными типами взмаха на музыкальный бит. */
 @Mixin(HeldItemRenderer.class)
 public class FirstPersonSawMixin {
     @Unique private float discman$attack;
     @Unique private long discman$last;
-    @Unique private float discman$beatSwing;
-    @Unique private boolean discman$wasBeat;
 
     @Inject(method = "renderFirstPersonItem", at = @At("HEAD"), cancellable = true)
     private void discman$saw(AbstractClientPlayerEntity p, float tickDelta, float pitch, Hand hand, float swing,
@@ -34,30 +33,59 @@ public class FirstPersonSawMixin {
                              CallbackInfo ci) {
         if (hand != Hand.MAIN_HAND || !item.isOf(Discman.ITEM)) return;
         ci.cancel();
+
         long now = Util.getMeasuringTimeMs();
-        float step = Math.min(1, (now - discman$last) / 120f);
+        float step = Math.min(1.0f, (now - discman$last) / 120.0f);
         discman$last = now;
         boolean cutting = MinecraftClient.getInstance().options.attackKey.isPressed();
-        discman$attack += ((cutting ? 1 : 0) - discman$attack) * step; // плавный выпад и возврат
-        float a = discman$attack, t = now / 1000f;
-        float beat = DiscPlayer.playing() ? DiscPlayer.pulse
-                : (float) (0.5 + 0.5 * Math.sin(now * (Math.PI * 2.0 / 500.0)));
-        boolean beatEdge = beat > 0.62f && !discman$wasBeat;
-        if (cutting && beatEdge) discman$beatSwing = 1.0f;
-        discman$wasBeat = cutting && beat > 0.42f;
-        discman$beatSwing *= (float) Math.exp(-step * 0.95f);
-        float kick = cutting ? discman$beatSwing : 0.0f;
-        float change = MathHelper.clamp((now - DiscPlayer.changedAt) / 700f, 0, 1);
-        float tilt = MathHelper.sin(change * (float) Math.PI); // наклон при смене песни
+        discman$attack += ((cutting ? 1.0f : 0.0f) - discman$attack) * step;
 
+        float idle = discman$attack;
+        float hit = cutting ? SawSwing.amount() : 0.0f;
+        int type = SawSwing.style();
+        float time = now / 1000.0f;
+        float motor = cutting ? 1.0f : 0.25f;
+        float x = 0.46f - 0.10f * idle;
+        float y = -0.43f - equip * 0.6f + 0.025f * idle;
+        float z = -0.82f - 0.08f * idle;
+        float yaw = 101.0f + 5.0f * idle;
+        float roll = 18.0f - 5.0f * idle;
+        float pitchRot = -8.0f * idle;
+
+        if (hit > 0.001f) {
+            if (type == 0) { // широкий рубящий взмах по диагонали
+                x -= 0.34f * hit;
+                y += 0.12f * hit;
+                z -= 0.07f * hit;
+                yaw -= 34.0f * hit;
+                roll += 66.0f * hit;
+                pitchRot += 34.0f * hit;
+            } else if (type == 1) { // мощный замах снизу вверх
+                x -= 0.13f * hit;
+                y += 0.42f * hit;
+                z += 0.02f * hit;
+                yaw -= 12.0f * hit;
+                roll -= 72.0f * hit;
+                pitchRot -= 42.0f * hit;
+            } else { // прямой укол вперёд
+                x -= 0.035f * hit;
+                y += 0.015f * hit;
+                z += 0.52f * hit;
+                yaw -= 7.0f * hit;
+                roll -= 5.0f * hit;
+                pitchRot -= 14.0f * hit;
+            }
+        }
+
+        float trackTilt = MathHelper.sin(MathHelper.clamp((now - DiscPlayer.changedAt) / 700.0f, 0, 1) * (float) Math.PI);
+        float motorWobble = (float) Math.sin(time * 48.0) * 0.006f * motor;
         m.push();
-        m.translate(0.46 - 0.2 * a - 0.035 * kick - 0.08 * tilt + MathHelper.sin(t * 90) * 0.008 * a,
-                -0.43 - equip * 0.6 + 0.04 * a + 0.055 * kick + MathHelper.sin(t * 77) * 0.008 * a,
-                -0.82 - 0.2 * a - 0.075 * kick);
-        m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(101 + 8 * a + 3 * kick));
-        m.multiply(Vec3f.POSITIVE_Z.getDegreesQuaternion(21 - 10 * a - 13 * kick + MathHelper.sin(t * 9) * 10 * a));
-        m.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(-10 * a - 45 * tilt + 24 * kick)); // поворот диском к себе
-        m.scale(0.82f, 0.82f, 0.82f);
+        m.translate(x + motorWobble, y + MathHelper.sin(time * 19.0f) * 0.006f * motor, z);
+        m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(yaw));
+        m.multiply(Vec3f.POSITIVE_Z.getDegreesQuaternion(roll));
+        m.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(pitchRot - 42.0f * trackTilt));
+        float scale = 0.90f + hit * 0.07f;
+        m.scale(scale, scale, scale);
         MinecraftClient.getInstance().getItemRenderer().renderItem(p, item, ModelTransformation.Mode.NONE, false,
                 m, v, p.world, light, OverlayTexture.DEFAULT_UV, p.getId());
         m.pop();

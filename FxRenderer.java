@@ -148,12 +148,18 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
                 double top = rise - i, bottom = Math.max(-1, top - 1);
                 if (top <= -0.2) break;
                 double w = 1.1 + i * 0.22; // ширина яруса
-                p.tube(new Vec3d(0, bottom, 0), new Vec3d(0, top - 0.14, 0), w, w * 0.94, 8, i % 2 == 0 ? 0xE8B020 : 0xC8900C, 255, false);
-                p.tube(new Vec3d(0, top - 0.14, 0), new Vec3d(0, top, 0), w * 1.08, w * 1.08, 8, 0xFFE060, 255, false);
+                // Three material layers keep the royal dais readable: dark bronze, satin gold, pale bevel.
+                p.tube(new Vec3d(0, bottom, 0), new Vec3d(0, top - 0.14, 0),
+                        w, w * 0.94, 8, i % 2 == 0 ? 0x513348 : 0x69402D, 255, false);
+                p.tube(new Vec3d(0, bottom + 0.10, 0), new Vec3d(0, top - 0.20, 0),
+                        w * 0.91, w * 0.84, 8, i % 2 == 0 ? 0xB67A3D : 0xD0A251, 255, false);
+                p.tube(new Vec3d(0, top - 0.14, 0), new Vec3d(0, top, 0),
+                        w * 1.08, w * 1.08, 8, 0xF1D69A, 255, false);
                 for (int k = 0; k < 8; k++) {
                     double a = (k + 0.5) * Math.PI / 4;
-                    p.ball(new Vec3d(Math.cos(a) * w * 0.9, bottom + 0.45, Math.sin(a) * w * 0.9), 0.1, 0.16, 0.1,
-                            k % 2 == 0 ? 0xE0204A : 0x30B0FF, 255, true);
+                    int gem = k % 3 == 0 ? 0xE26B91 : k % 3 == 1 ? 0x65D4C1 : 0xD9E7F2;
+                    p.ball(new Vec3d(Math.cos(a) * w * 0.9, bottom + 0.45, Math.sin(a) * w * 0.9),
+                            0.10, 0.16, 0.10, gem, 255, true);
                 }
             }
             if (t > 40) {

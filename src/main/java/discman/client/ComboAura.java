@@ -1,51 +1,55 @@
 package discman.client;
 
-import discman.Discman;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.particle.DustParticleEffect;
-import net.minecraft.particle.ParticleTypes;
+import net.minecraft.client.gui.DrawableHelper;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.Vec3f;
+import net.minecraft.util.Util;
 
-/** Tiered score aura: a small chromatic orbit that grows as the saw streak score rises. */
-public final class ComboAura {
-    private static int frame;
+/** Комбо-аура рисуется только поверх экрана: никаких частиц вокруг модели игрока. */
+public final class ComboAura extends DrawableHelper {
+    private static final int[] COLORS = {0x42D9FF, 0xFF4FAD, 0x9DFF57, 0xFFD45A};
 
     private ComboAura() {}
 
-    public static void tick(MinecraftClient client) {
-        if (client.player == null || client.world == null
-                || !client.player.getMainHandStack().isOf(Discman.ITEM)) return;
-        int tier = SawHud.auraTier();
-        if (tier <= 0 || (++frame & 1) != 0) return;
+    public static void renderEdge(MatrixStack matrices, int width, int height, int tier) {
+        if (tier <= 0) return;
+        long now = Util.getMeasuringTimeMs();
+        float fallback = (float) (0.5 + 0.5 * Math.sin(now * (Math.PI * 2.0 / 500.0)));
+        float pulse = DiscPlayer.playing() ? DiscPlayer.pulse : fallback;
+        float breathe = 0.55f + 0.45f * (float) Math.sin(now * 0.0045);
+        int color = COLORS[Math.min(COLORS.length - 1, tier - 1)];
+        int thickness = 2 + tier * 2 + Math.round(pulse * 3);
+        int baseAlpha = Math.min(115, 24 + tier * 15 + Math.round(pulse * 30));
 
-        double time = frame * 0.13;
-        int rings = tier;
-        for (int ring = 0; ring < rings; ring++) {
-            int particles = 8 + tier * 3;
-            double radius = 0.48 + ring * 0.20 + tier * 0.035;
-            double y = 0.12 + ring * 0.48;
-            for (int i = 0; i < particles; i++) {
-                double angle = time + i * Math.PI * 2.0 / particles + ring * 0.55;
-                double wobble = Math.sin(time * 1.6 + i * 0.7) * 0.08;
-                double x = client.player.getX() + Math.cos(angle) * (radius + wobble);
-                double z = client.player.getZ() + Math.sin(angle) * (radius + wobble);
-                int rgb = MathHelper.hsvToRgb((float) ((i / (double) particles + time * 0.035 + ring * 0.17) % 1.0), 0.88f, 1.0f);
-                Vec3f color = new Vec3f((rgb >> 16 & 255) / 255.0f, (rgb >> 8 & 255) / 255.0f, (rgb & 255) / 255.0f);
-                float size = tier == 1 ? 0.72f : 0.90f + tier * 0.13f;
-                DustParticleEffect dust = new DustParticleEffect(color, size);
-                client.world.addParticle(dust, x, client.player.getY() + y + wobble,
-                        z, 0, 0.012 + tier * 0.003, 0);
-                if (tier >= 2 && i % 4 == 0) {
-                    client.world.addParticle(ParticleTypes.ELECTRIC_SPARK, x, client.player.getY() + y + 0.12,
-                            z, 0, 0.035 + tier * 0.01, 0);
-                }
-                if (tier >= 3 && i % 5 == 0) {
-                    client.world.addParticle(ParticleTypes.END_ROD, x, client.player.getY() + y + 0.25,
-                            z, 0, 0.025, 0);
-                }
+        // Мягкая рамка на самом краю кадра, а не эффект на теле персонажа.
+        for (int layer = 0; layer < thickness; layer++) {
+            int alpha = Math.max(8, Math.round(baseAlpha * (1.0f - layer / (float) (thickness + 2)) * breathe));
+            int tint = (alpha << 24) | color;
+            fill(matrices, layer, 0, layer + 1, height, tint);
+            fill(matrices, width - layer - 1, 0, width - layer, height, tint);
+            if (tier >= 2) {
+                fill(matrices, 0, layer, width, layer + 1, tint);
+                fill(matrices, 0, height - layer - 1, width, height - layer, tint);
             }
+        }
+
+        // Уровни ауры различаются формой и насыщенностью краевых меток.
+        int marker = Math.min(48, 12 + tier * 8 + MathHelper.floor(pulse * 12));
+        int bright = (Math.min(190, baseAlpha + 48) << 24) | 0x00FFFFFF;
+        int inset = 4 + tier * 2;
+        for (int corner = 0; corner < 4; corner++) {
+            int x = corner % 2 == 0 ? inset : width - inset - marker;
+            int y = corner < 2 ? inset : height - inset - 2;
+            fill(matrices, x, y, x + marker, y + 2, bright);
+            fill(matrices, x, y, x + 2, y + marker, bright);
+            if (tier >= 3) {
+                fill(matrices, x + 5, y + 5, x + marker / 2, y + 6, (baseAlpha << 24) | color);
+            }
+        }
+        if (tier >= 4) {
+            int sweep = Math.floorMod((int) (now / 170L), Math.max(1, width - 80));
+            fill(matrices, 28 + sweep, 2, 48 + sweep, 3, bright);
+            fill(matrices, width - 48 - sweep, height - 3, width - 28 - sweep, height - 2, bright);
         }
     }
 }

@@ -16,8 +16,6 @@ import net.minecraft.util.Hand;
 import org.lwjgl.glfw.GLFW;
 
 public class DiscmanClient implements ClientModInitializer {
-    private static int lastBeatSerial = 0;
-    private static int lastFallbackSwingTick = -20;
     static void send(int key) {
         if (net.minecraft.client.MinecraftClient.getInstance().player == null) return;
         var buf = PacketByteBufs.create();
@@ -87,20 +85,11 @@ public class DiscmanClient implements ClientModInitializer {
             DiscPlayer.tick(client);
             boolean holding = client.player != null && client.player.getMainHandStack().isOf(Discman.ITEM);
             while (next.wasPressed()) if (holding && DiscPlayer.playing()) DiscPlayer.nextTrack();
-            ComboAura.tick(client);
             if (holding && client.currentScreen == null && client.options.attackKey.isPressed()) {
                 if (client.player.age % 5 == 0) ClientPlayNetworking.send(Discman.SAW, PacketByteBufs.create());
-                boolean beatSwing = false;
-                if (DiscPlayer.playing()) {
-                    if (DiscPlayer.beatSerial != lastBeatSerial) {
-                        lastBeatSerial = DiscPlayer.beatSerial;
-                        beatSwing = true;
-                    }
-                } else if (client.player.age - lastFallbackSwingTick >= 10) {
-                    lastFallbackSwingTick = client.player.age;
-                    beatSwing = true;
-                }
-                if (beatSwing) client.player.swingHand(Hand.MAIN_HAND);
+                if (SawSwing.tick(client)) client.player.swingHand(Hand.MAIN_HAND);
+            } else {
+                SawSwing.tick(client); // reset input gating while the saw is not being used
             }
         });
     }

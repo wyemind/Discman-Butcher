@@ -1,6 +1,7 @@
 package discman.mixin;
 
 import discman.Discman;
+import discman.client.SawSwing;
 import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.entity.LivingEntity;
@@ -28,13 +29,13 @@ public class SawPoseMixin {
             rightArm.roll = leftArm.roll = 0;
             return;
         }
-        if (shot == discman.FxEntity.GOLD && discman.client.CineCamera.time() > 55) { // сидит на троне
+        if (shot == discman.FxEntity.GOLD && discman.client.CineCamera.time() > 55) {
             BipedEntityModel<?> body = (BipedEntityModel<?>) (Object) this;
             body.rightLeg.pitch = body.leftLeg.pitch = -1.45f;
             body.rightLeg.yaw = 0.2f;
             body.leftLeg.yaw = -0.2f;
         }
-        if (shot == discman.FxEntity.DIAMOND_STAGE) { // сидит на стуле, встаёт, снова садится
+        if (shot == discman.FxEntity.DIAMOND_STAGE) {
             int time = discman.client.CineCamera.time();
             if (time < 82 || time > 195) {
                 BipedEntityModel<?> body = (BipedEntityModel<?>) (Object) this;
@@ -46,16 +47,34 @@ public class SawPoseMixin {
             }
         }
         rightArm.pitch = -0.55f;
-        rightArm.yaw = -0.1f;
+        rightArm.yaw = -0.10f;
         leftArm.pitch = -0.95f;
         leftArm.yaw = 0.65f;
-        rightArm.roll = leftArm.roll = 0;
-        if (e.handSwingProgress > 0) { // выпад пилой и рывок из стороны в сторону
-            float s = (float) Math.sin(e.handSwingProgress * Math.PI);
-            rightArm.pitch -= s * 0.8f;
-            leftArm.pitch -= s * 0.6f;
-            rightArm.yaw -= s * 0.25f;
-            leftArm.yaw -= s * 0.25f;
+        rightArm.roll = 0.02f;
+        leftArm.roll = -0.02f;
+
+        if (e.handSwingProgress > 0.0f) {
+            float swing = (float) Math.sin(e.handSwingProgress * Math.PI);
+            int type = SawSwing.style();
+            if (type == 0) { // горизонтально-диагональная дуга
+                rightArm.pitch -= swing * 1.50f;
+                rightArm.yaw -= swing * 0.58f;
+                rightArm.roll += swing * 0.85f;
+                leftArm.pitch -= swing * 0.72f;
+                leftArm.yaw -= swing * 0.22f;
+            } else if (type == 1) { // замах от бедра над плечом
+                rightArm.pitch -= swing * 1.92f;
+                rightArm.yaw -= swing * 0.18f;
+                rightArm.roll -= swing * 0.60f;
+                leftArm.pitch -= swing * 0.88f;
+                leftArm.yaw -= swing * 0.30f;
+            } else { // вытягивание рук вперёд при уколе
+                rightArm.pitch -= swing * 0.62f;
+                rightArm.yaw -= swing * 0.10f;
+                rightArm.roll -= swing * 0.06f;
+                leftArm.pitch -= swing * 0.56f;
+                leftArm.yaw -= swing * 0.16f;
+            }
         }
     }
 }
