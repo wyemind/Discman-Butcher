@@ -72,19 +72,24 @@ public final class SawHud extends DrawableHelper {
         client.textRenderer.drawWithShadow(matrices, streak, left + 8, 21,
                 combo > 0 ? 0xFFFFD66E : 0xFFB6C2D8);
 
-        // A faint moving iridescent sheen over the open inventory while the saw is held.
-        if (client.currentScreen instanceof HandledScreen<?> screen) {
-            HandledScreenAccessor area = (HandledScreenAccessor) screen;
-            int x = area.discman$getX(), y = area.discman$getY();
-            int w = area.discman$getBackgroundWidth(), h = area.discman$getBackgroundHeight();
-            int tint = 0x26000000 | rainbow((now * 0.00008f) % 1.0f);
-            fill(matrices, x, y, x + w, y + 1, 0xA045E6E0);
-            fill(matrices, x, y + h - 1, x + w, y + h, 0xA0D010A8);
-            fill(matrices, x, y, x + 1, y + h, 0x7045E6E0);
-            fill(matrices, x + w - 1, y, x + w, y + h, 0x70D010A8);
-            int sheenX = x + Math.floorMod((int) (now / 8), Math.max(1, w));
-            fill(matrices, sheenX, y + 2, Math.min(x + w - 2, sheenX + 3), y + h - 2, tint);
-        }
+    }
+
+    /** Called at the end of HandledScreen.render so the sheen is drawn above inventory slots. */
+    public static void renderInventory(MatrixStack matrices, HandledScreen<?> screen) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null || !client.player.getMainHandStack().isOf(Discman.ITEM)
+                || client.options.hudHidden || client.currentScreen != screen) return;
+        HandledScreenAccessor area = (HandledScreenAccessor) screen;
+        int x = area.discman$getX(), y = area.discman$getY();
+        int w = area.discman$getBackgroundWidth(), h = area.discman$getBackgroundHeight();
+        long now = Util.getMeasuringTimeMs();
+        int tint = 0x26000000 | rainbow((now * 0.00008f) % 1.0f);
+        fill(matrices, x, y, x + w, y + 1, 0xA045E6E0);
+        fill(matrices, x, y + h - 1, x + w, y + h, 0xA0D010A8);
+        fill(matrices, x, y, x + 1, y + h, 0x7045E6E0);
+        fill(matrices, x + w - 1, y, x + w, y + h, 0x70D010A8);
+        int sheenX = x + Math.floorMod((int) (now / 8), Math.max(1, w));
+        if (sheenX + 3 < x + w - 1) fill(matrices, sheenX, y + 2, sheenX + 3, y + h - 2, tint);
     }
 
     private static int rainbow(float hue) {
