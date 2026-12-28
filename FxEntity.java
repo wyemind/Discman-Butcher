@@ -9,12 +9,21 @@ import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
+import software.bernie.geckolib3.core.AnimationState;
+import software.bernie.geckolib3.core.IAnimatable;
+import software.bernie.geckolib3.core.PlayState;
+import software.bernie.geckolib3.core.builder.AnimationBuilder;
+import software.bernie.geckolib3.core.builder.ILoopType;
+import software.bernie.geckolib3.core.controller.AnimationController;
+import software.bernie.geckolib3.core.manager.AnimationData;
+import software.bernie.geckolib3.core.manager.AnimationFactory;
+import software.bernie.geckolib3.util.GeckoLibUtil;
 
 /** Видимая часть способностей: молнии, шар, лучи и декорации ульт. */
-public class FxEntity extends MobEntity {
+public class FxEntity extends MobEntity implements IAnimatable {
     public static final int BOLT = 1, ORB = 2, BEAM = 3, BIG_BEAM = 4, COPPER = 5, AMETHYST = 6, GOLD = 7,
             SLASH = 8, SHARD = 9, ICEWAVE = 10, CREEPER = 11, PUDDLE = 12, MAGMA = 13, BREATH = 14,
-            EMERALD_STAGE = 15, LAPIS_STAGE = 16, DIAMOND_STAGE = 17, NETHER_STAGE = 18, MAGMA_TRAIL = 19;
+            EMERALD_STAGE = 15, LAPIS_STAGE = 16, DIAMOND_STAGE = 17, NETHER_STAGE = 18, MAGMA_TRAIL = 19, MIDAS_HAND = 20, SOLAR_IMPACT = 21, COPPER_DASH = 22;
     public float damage;
     public net.minecraft.entity.LivingEntity homing;
     private final java.util.Set<java.util.UUID> struck = new java.util.HashSet<>();
@@ -24,6 +33,9 @@ public class FxEntity extends MobEntity {
     private static final TrackedData<Float> YAW = DataTracker.registerData(FxEntity.class, TrackedDataHandlerRegistry.FLOAT);
     private static final TrackedData<Float> PITCH = DataTracker.registerData(FxEntity.class, TrackedDataHandlerRegistry.FLOAT);
     private static final TrackedData<Float> LENGTH = DataTracker.registerData(FxEntity.class, TrackedDataHandlerRegistry.FLOAT);
+    private static final TrackedData<Integer> START = DataTracker.registerData(FxEntity.class, TrackedDataHandlerRegistry.INTEGER);
+    private final AnimationFactory factory = GeckoLibUtil.createFactory(this);
+    private float frameTick;
     public int life = 20;
     public Vec3d velocity = Vec3d.ZERO;
 
@@ -42,6 +54,7 @@ public class FxEntity extends MobEntity {
         dataTracker.startTracking(YAW, 0f);
         dataTracker.startTracking(PITCH, 0f);
         dataTracker.startTracking(LENGTH, 0f);
+        dataTracker.startTracking(START, 0);
     }
     public int kind() { return dataTracker.get(KIND); }
     public int ownerId() { return dataTracker.get(OWNER); }
@@ -53,6 +66,7 @@ public class FxEntity extends MobEntity {
         dataTracker.set(KIND, kind);
         dataTracker.set(OWNER, owner);
         dataTracker.set(TARGET, target);
+        dataTracker.set(START, (int) world.getTime());
         this.life = life;
     }
     public void aim(float yaw, float pitch, float length) {
@@ -60,6 +74,31 @@ public class FxEntity extends MobEntity {
         dataTracker.set(PITCH, pitch);
         dataTracker.set(LENGTH, length);
     }
+
+    public AbilityModel model() { return AbilityModel.of(kind()); }
+
+    public float renderTick(float delta) {
+        frameTick = Math.max(0, (int) world.getTime() - dataTracker.get(START)) + delta;
+        return frameTick;
+    }
+
+    @Override public void registerControllers(AnimationData data) {
+        data.addAnimationController(new AnimationController<FxEntity>(this, "cast", 0, event -> {
+            AbilityModel model = model();
+            if (model == null) return PlayState.STOP;
+            event.getController().setAnimation(new AnimationBuilder().addAnimation(model.clip, model.loop
+                    ? ILoopType.EDefaultLoopTypes.LOOP : ILoopType.EDefaultLoopTypes.HOLD_ON_LAST_FRAME));
+            return PlayState.CONTINUE;
+        }) {
+            @Override protected double adjustTick(double tick) {
+                double elapsed = super.adjustTick(tick);
+                // Одноразовые клипы используют время появления эффекта на сервере.
+                return getAnimationState() == AnimationState.Running && !model().loop ? frameTick : elapsed;
+            }
+        });
+    }
+
+    @Override public AnimationFactory getFactory() { return factory; }
 
     @Override public void tick() {
         super.tick();

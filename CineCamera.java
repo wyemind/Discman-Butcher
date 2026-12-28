@@ -46,6 +46,16 @@ public final class CineCamera {
         return shot != 0 && shot != FxEntity.MAGMA && e.getId() != subjectId && e.getId() != targetId && !(e instanceof FxEntity) && !(e instanceof discman.GolemEntity);
     }
 
+    public static double fieldOfView(double base, float delta) {
+        if (shot != FxEntity.NETHER_STAGE) return base;
+        float t = time + delta;
+        double speed = MathHelper.clamp((t - SolarDive.DIVE) / 27.0, 0, 1);
+        double recoil = MathHelper.clamp(1 - (t - SolarDive.IMPACT) / 20.0, 0, 1);
+        if (t < SolarDive.MOUNT) return Math.max(35, base - 14);
+        if (t < SolarDive.IMPACT) return Math.min(105, base + speed * 15);
+        return Math.min(105, base + recoil * 21);
+    }
+
     private static Vec3d lerped(Entity e, float d) {
         return new Vec3d(MathHelper.lerp(d, e.lastRenderX, e.getX()), MathHelper.lerp(d, e.lastRenderY, e.getY()),
                 MathHelper.lerp(d, e.lastRenderZ, e.getZ()));
@@ -77,21 +87,32 @@ public final class CineCamera {
             if (foe != null && targetPosition == null) targetPosition = lerped(foe, delta);
             Vec3d f = targetPosition == null ? origin.add(face.multiply(5)) : targetPosition;
             Vec3d sun = SolarDive.sun(f, yaw, t);
-            if (t < 18) {
+            if (t < SolarDive.MOUNT) {
                 part = 0;
-                want = f.add(side.multiply(4)).subtract(face.multiply(2)).add(0, 1.8, 0);
+                want = f.add(side.multiply(3.2)).subtract(face.multiply(2.6)).add(0, 1.6, 0);
                 to = f.add(0, 1.2, 0);
-            } else if (t < SolarDive.JUMP) {
+            } else if (t < SolarDive.DIVE) {
                 part = 1;
-                want = sun.add(side.multiply(8)).add(face.multiply(5)).add(0, 5, 0);
-                to = sun.lerp(at, 0.6);
-            } else if (t < SolarDive.IMPACT) {
+                want = at.add(side.multiply(5.5)).add(face.multiply(4.5)).add(0, 1.5, 0);
+                to = at.add(0, 0.45, 0).lerp(sun, 0.33);
+            } else if (t < SolarDive.JUMP) {
                 part = 2;
-                want = f.add(side.multiply(13)).subtract(face.multiply(4)).add(0, 5, 0);
-                to = sun.lerp(f.add(0, 1, 0), 0.28);
-            } else {
+                want = sun.add(side.multiply(9)).subtract(face.multiply(5)).add(0, 5, 0);
+                to = sun.lerp(f.add(0, 1, 0), 0.14);
+            } else if (t < SolarDive.JUMP + 9) {
                 part = 3;
-                want = f.add(side.multiply(15)).subtract(face.multiply(9)).add(0, 8, 0);
+                want = sun.add(side.multiply(10)).add(face.multiply(3)).add(0, 3.3, 0);
+                to = at.lerp(sun, 0.52);
+            } else if (t < SolarDive.IMPACT) {
+                part = 4;
+                want = f.subtract(side.multiply(13)).subtract(face.multiply(5)).add(0, 4.8, 0);
+                to = sun.lerp(f.add(0, 1, 0), 0.46);
+            } else {
+                part = 5;
+                double age = t - SolarDive.IMPACT;
+                double shake = Math.max(0, 1 - age / 12) * 0.38;
+                want = f.subtract(side.multiply(15 + age * 0.12)).subtract(face.multiply(9))
+                        .add(Math.sin(t * 3.1) * shake, 8 + Math.cos(t * 2.4) * shake, 0);
                 to = f.add(0, 2, 0);
             }
         } else if (shot == FxEntity.LAPIS_STAGE) {

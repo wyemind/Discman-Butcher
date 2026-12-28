@@ -1,56 +1,96 @@
 package discman.client;
 
 import discman.FxEntity;
+import discman.SolarDive;
+import net.minecraft.client.render.LightmapTextureManager;
+import net.minecraft.util.math.Vec3f;
+import software.bernie.geckolib3.renderers.geo.GeoEntityRenderer;
 import java.util.Random;
 import net.minecraft.client.render.Frustum;
 import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
-import net.minecraft.screen.PlayerScreenHandler;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
-public class FxRenderer extends EntityRenderer<FxEntity> {
-    public FxRenderer(EntityRendererFactory.Context ctx) { super(ctx); }
+public class FxRenderer extends GeoEntityRenderer<FxEntity> {
+    public FxRenderer(EntityRendererFactory.Context ctx) { super(ctx, new AbilityGeoModel()); }
 
     @Override
     public void render(FxEntity e, float yaw, float delta, MatrixStack m, VertexConsumerProvider v, int light) {
-        float t = e.age + delta;
+        if (e.model() == null) return;
+        float t = e.renderTick(delta);
         Paint p = new Paint(m, v);
         Vec3d here = lerped(e, delta);
         switch (e.kind()) {
-            case FxEntity.BOLT -> {
-                Models.bolt(p, Vec3d.ZERO, new Vec3d(0, 14, 0), e.age + e.getId(), 0.2);
-                p.ball(Vec3d.ZERO, 1.1, 0.12, 1.1, 0x8FD8FF, 110, true);
-            }
-            case FxEntity.ORB -> Models.orb(p, Vec3d.ZERO, 1.5, t);
             case FxEntity.BEAM, FxEntity.BIG_BEAM -> {
                 Vec3d dir = Vec3d.fromPolar(e.aimPitch(), e.aimYaw());
                 Vec3d from = dir.multiply(1.6), to = dir.multiply(e.length());
                 boolean big = e.kind() == FxEntity.BIG_BEAM;
-                double w = (big ? 0.5 : 0.2) * (1 + 0.1 * MathHelper.sin(t * 2.2f));
-                p.beam(from, to, w, 0xFFFFFF, 0xD8C8FF);
-                Vec3d side = dir.crossProduct(new Vec3d(0, 1, 0)).normalize(), up = side.crossProduct(dir);
-                for (int i = 0; i < (big ? 6 : 3); i++) {
-                    Vec3d last = from;
-                    for (int k = 1; k <= 30; k++) {
-                        double a = k * 0.7 - t * 0.8 + i * Math.PI * 2 / (big ? 6 : 3), r = w * 1.6;
-                        Vec3d next = from.add(to.subtract(from).multiply(k / 30.0))
-                                .add(side.multiply(Math.cos(a) * r)).add(up.multiply(Math.sin(a) * r));
-                        p.tube(last, next, w * 0.09, w * 0.09, 4, rainbow(k / 30f + i / 6f + t * 0.03f, 0.55f), 235, true);
-                        last = next;
-                    }
-                }
-                p.ball(from, w * 1.8, w * 1.8, w * 1.8, 0xFFFFFF, 90, true);
+                p.beam(from, to, big ? 0.21 : 0.09, 0xFFFFFF, 0xD8C8FF);
             }
             case FxEntity.COPPER, FxEntity.AMETHYST, FxEntity.GOLD -> stage(e, p, t, delta, here);
-            default -> Fx2.render(e, p, t, delta, here);
+            case FxEntity.EMERALD_STAGE, FxEntity.LAPIS_STAGE, FxEntity.DIAMOND_STAGE, FxEntity.NETHER_STAGE ->
+                    Fx2.stage(e, p, t);
+            case FxEntity.MIDAS_HAND -> {
+                if (t > 12 && t < 115) {
+                    double grow = MathHelper.clamp(t / 30.0, 0, 1);
+                    Vec3d cloud = new Vec3d(0, 18, 0);
+                    p.ring(cloud, 4.5 * grow, 0.13, 0.1, t * 0.018, 0xFFF4BB, 220);
+                    p.ring(cloud.add(0, 0.34, 0), 5.6 * grow, 0.045, 0.12, -t * 0.021, 0xFFD676, 180);
+                    p.rays(cloud, 12, 14 * grow, 0.46, 0xFFE7AA, t);
+                }
+                if (t >= 75) p.ring(new Vec3d(0, 0.24, 0), 0.4 + (t - 75) * 0.32,
+                        0.16, 0, 0, 0xFFE14D, (int) Math.max(0, 220 - (t - 75) * 5));
+            }
+            default -> { }
         }
         p.flush();
-        super.render(e, yaw, delta, m, v, light);
+        renderModel(e, yaw, delta, t, m, v, light);
+    }
+
+    private void renderModel(FxEntity e, float entityYaw, float delta, float t, MatrixStack m,
+                             VertexConsumerProvider buffers, int light) {
+        int kind = e.kind();
+        if ((kind == FxEntity.COPPER && t >= 52) || (kind == FxEntity.NETHER_STAGE && t >= SolarDive.IMPACT)) return;
+        float facing = kind == FxEntity.CREEPER ? entityYaw : e.aimYaw();
+        if (kind == FxEntity.GOLD) {
+            Entity hero = e.world.getEntityById(e.ownerId());
+            if (hero != null) facing = hero.getYaw();
+        }
+
+        m.push();
+        if (kind == FxEntity.NETHER_STAGE) {
+            Vec3d center = SolarDive.sun(Vec3d.ZERO, facing, t);
+            m.translate(center.x, center.y, center.z);
+        }
+        m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(-facing));
+        if (kind == FxEntity.SHARD || kind == FxEntity.BREATH || kind == FxEntity.MAGMA_TRAIL
+                || kind == FxEntity.BEAM || kind == FxEntity.BIG_BEAM)
+            m.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(e.aimPitch()));
+        if (kind == FxEntity.BEAM || kind == FxEntity.BIG_BEAM) {
+            m.translate(0, 0, 1.6);
+            float width = kind == FxEntity.BIG_BEAM ? 1.7f : 0.8f;
+            m.scale(width, width, Math.max(0.01f, e.length() - 1.6f));
+        }
+        if (kind == FxEntity.MAGMA_TRAIL || kind == FxEntity.COPPER_DASH)
+            m.scale(1, 1, Math.max(0.01f, e.length()) + 0.025f);
+        if (kind == FxEntity.MAGMA_TRAIL) {
+            float width = 1 - 0.43f * Math.min(1, t / 160f);
+            m.scale(width, 1, 1);
+        }
+        boolean lit = kind == FxEntity.GOLD || kind == FxEntity.MIDAS_HAND || kind == FxEntity.LAPIS_STAGE
+                || kind == FxEntity.DIAMOND_STAGE || kind == FxEntity.CREEPER;
+        int modelLight = lit ? LightmapTextureManager.pack(
+                Math.max(10, LightmapTextureManager.getBlockLightCoordinates(light)),
+                LightmapTextureManager.getSkyLightCoordinates(light)) : LightmapTextureManager.MAX_LIGHT_COORDINATE;
+        super.render(e, entityYaw, delta, m, buffers, modelLight);
+        m.pop();
+    }
+
+    @Override protected void applyRotations(FxEntity entity, MatrixStack matrices, float age, float yaw, float delta) {
+        // Ориентация модели задаётся направлением способности.
     }
 
     private void stage(FxEntity e, Paint p, float t, float delta, Vec3d here) {
@@ -115,7 +155,7 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
         if (kind == FxEntity.COPPER && t < 52) {
             Vec3d top = h.add(0, 4.2, 0);
             double s = 0.25 + Math.min(1, t / 45) * 1.25;
-            Models.orb(p, top, s, t);
+            p.halo(top, s * 2.45, 0x58B7FF, 85);
             for (int i = 0; i < 5; i++) {
                 double a = i * 1.26 + t * 0.15;
                 Models.bolt(p, top.add(Math.cos(a) * 7, 4 + Math.sin(a * 2) * 2, Math.sin(a) * 7), top, (int) t * 5 + i, 0.09);
@@ -145,66 +185,6 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
                 for (int i = 0; i < 2; i++) p.ring(meet, s * 2.2, 0.05, 1 + i * 1.3 + t * 0.1, t * 0.13, rainbow(t * 0.05f + i * 0.5f, 0.6f), 230);
                 if (t > 72) p.beam(meet, meet.add(face.multiply((t - 72) * 1.6)), 0.55, 0xFFFFFF, 0xC8A8FF);
             }
-        } else if (kind == FxEntity.GOLD) {
-            double rise = t < 60 ? t / 10.0 : t < 190 ? 6 : Math.max(0, 6 - (t - 190) / 4.0);
-            for (int i = 0; i < 6; i++) { // восьмигранная башня
-                double top = rise - i, bottom = Math.max(-1, top - 1);
-                if (top <= -0.2) break;
-                double w = 1.1 + i * 0.22; // ширина яруса
-                p.tube(new Vec3d(0, bottom, 0), new Vec3d(0, top - 0.14, 0), w, w * 0.94, 8, i % 2 == 0 ? 0xE8B020 : 0xC8900C, 255, false);
-                p.tube(new Vec3d(0, top - 0.14, 0), new Vec3d(0, top, 0), w * 1.08, w * 1.08, 8, 0xFFE060, 255, false);
-                for (int k = 0; k < 8; k++) {
-                    double a = (k + 0.5) * Math.PI / 4;
-                    p.ball(new Vec3d(Math.cos(a) * w * 0.9, bottom + 0.45, Math.sin(a) * w * 0.9), 0.1, 0.16, 0.1,
-                            k % 2 == 0 ? 0xE0204A : 0x30B0FF, 255, true);
-                }
-            }
-            if (t > 40) {
-                Vec3d fwd = Vec3d.fromPolar(0, hero == null ? 0 : hero.getYaw()), side = new Vec3d(-fwd.z, 0, fwd.x);
-                Vec3d back = fwd.multiply(-0.55);
-                p.tube(new Vec3d(0, rise + 0.52, 0), new Vec3d(0, rise + 0.69, 0),
-                        0.72, 0.68, 8, 0x9E1739, 255, false);
-                p.tube(back.add(0, rise, 0), back.add(0, rise + 2.4, 0), 0.55, 0.45, 6, 0xF0BC28, 255, false);
-                p.ball(back.add(0, rise + 1.5, 0).add(fwd.multiply(0.3)), 0.32, 0.6, 0.32, 0xA01030, 255, false);
-                p.ball(back.add(0, rise + 2.75, 0), 0.22, 0.22, 0.22, 0xFF3060, 255, true);
-                for (int s : new int[]{-1, 1}) {
-                    Vec3d arm = side.multiply(s * 0.62);
-                    p.tube(arm.add(0, rise, 0), arm.add(0, rise + 0.65, 0), 0.13, 0.13, 8, 0xB8860B, 255, false);
-                    p.tube(back.add(arm).add(0, rise + 0.7, 0), arm.add(fwd.multiply(0.5)).add(0, rise + 0.7, 0), 0.12, 0.12, 8, 0xFFD23C, 255, false);
-                    p.crystal(back.add(arm).add(0, rise + 2.0, 0), back.add(arm.multiply(1.5)).add(0, rise + 3.2, 0), 0.14, 0xFFE060, 255);
-                }
-            }
-            Entity foe = e.world.getEntityById(e.targetId());
-            if (foe == null || t <= 95) return;
-            Vec3d f = lerped(foe, delta).subtract(here);
-            double grow = Math.min(1, (t - 95) / 30.0), sky = f.y + 16;
-            for (int i = 0; i < 11; i++) p.ball(new Vec3d(f.x + Math.cos(i * 0.57) * 3.4 * grow * (i % 3) / 2,
-                    sky + (i % 3) * 0.7, f.z + Math.sin(i * 0.57) * 2.8 * grow * (i % 3) / 2),
-                    2.2 * grow, 1.4 * grow, 2.0 * grow, i % 2 == 0 ? 0xFFF0C0 : 0xF2D27A, 245, false);
-            Vec3d angel = new Vec3d(f.x, sky + 2.3, f.z);
-            p.ring(angel, 4.5 * grow, 0.13, 0.1, t * 0.018, 0xFFF4BB, 220);
-            p.ring(angel.add(0, 0.34, 0), 5.6 * grow, 0.045, 0.12, -t * 0.021, 0xFFD676, 180);
-            p.rays(angel, 12, 14 * grow, 0.46, 0xFFE7AA, t);
-            if (t > 130 && t < 195) {
-                double k = MathHelper.clamp((t - 130) / 40.0, 0, 1);
-                Vec3d c = new Vec3d(f.x, f.y + 15 - 13 * k * k * k + Math.max(0, t - 176) * 0.65, f.z);
-                p.tube(c.add(0, 1.6, 0), c.add(0, 7, 0), 1.0, 1.35, 12, 0xE0AC1C, 255, false);      // предплечье
-                p.tube(c.add(0, 1.5, 0), c.add(0, 2.4, 0), 1.35, 1.35, 12, 0xFFE060, 255, false);   // наруч
-                p.ball(c.add(0, 0.4, 0), 1.9, 1.5, 1.4, 0xFFCE30, 255, false);                       // ладонь
-                for (int i = 0; i < 4; i++) {                                                        // пальцы
-                    double x = -1.35 + i * 0.9;
-                    p.ball(c.add(x, -0.5, 0.95), 0.47, 0.6, 0.55, 0xFFD848, 255, false);
-                    p.tube(c.add(x, -0.6, 0.95), c.add(x, -1.3, 0.1), 0.42, 0.38, 8, 0xF0B818, 255, false);
-                    p.ball(c.add(x, -1.3, 0.1), 0.38, 0.38, 0.38, 0xE8AC10, 255, false);
-                }
-                p.tube(c.add(1.7, 0.6, 0.3), c.add(1.2, -0.7, 1.4), 0.6, 0.45, 8, 0xF0B818, 255, false); // большой палец
-                p.halo(c, 3.4, 0xFFB010, 36);
-            }
-            if (t > 170) {
-                double d = Math.min(6.5, (t - 170) * 0.45);
-                p.ring(f.add(0, 0.3, 0), d, 0.3, 0, 0, 0xFFE14D, 235);
-                p.ring(f.add(0, 0.8, 0), d * 0.7, 0.15, 0, 0, 0xFFFFFF, 180);
-            }
         }
     }
 
@@ -216,5 +196,4 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
                 MathHelper.lerp(d, e.lastRenderZ, e.getZ()));
     }
     @Override public boolean shouldRender(FxEntity e, Frustum f, double x, double y, double z) { return true; }
-    @Override public Identifier getTexture(FxEntity e) { return PlayerScreenHandler.BLOCK_ATLAS_TEXTURE; }
 }

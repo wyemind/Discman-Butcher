@@ -37,7 +37,7 @@ public class SawPoseMixin {
                 return;
             }
         }
-        if (shot == discman.FxEntity.NETHER_STAGE && discman.client.CineCamera.time() >= 18) {
+        if (shot == discman.FxEntity.NETHER_STAGE && discman.client.CineCamera.time() >= discman.SolarDive.MOUNT) {
             int time = discman.client.CineCamera.time();
             rightArm.pitch = leftArm.pitch = time < discman.SolarDive.JUMP ? -0.85f : -1.45f;
             rightArm.roll = 0.38f;

@@ -1,0 +1,1 @@
+{"format_version":"1.8.0","animations":{"animation.magma_form.cast":{"loop":true,"animation_length":1.2,"bones":{"molten_layer_0":{"rotation":{"0.0":[0,0,0],"0.6":[0,180,0],"1.2":[0,360,0]}},"molten_layer_1":{"rotation":{"0.0":[0,0,0],"0.6":[0,-180,0],"1.2":[0,-360,0]}},"molten_layer_2":{"rotation":{"0.0":[0,0,0],"0.6":[0,180,0],"1.2":[0,360,0]}}}}}}

@@ -13,7 +13,7 @@ R = "src/main/resources/"
 A = R + "assets/discman/"
 put(R + "fabric.mod.json", open("fabric.mod.json", "rb").read())
 put(R + "discman.mixins.json", json.dumps({"required": True, "package": "discman.mixin", "compatibilityLevel": "JAVA_17",
-    "client": ["SawPoseMixin", "FirstPersonSawMixin", "CineCameraMixin", "HideMixin"], "mixins": ["PowderSnowMixin", "MagmaCollisionMixin"], "injectors": {"defaultRequire": 1}}))
+    "client": ["SawPoseMixin", "FirstPersonSawMixin", "CineCameraMixin", "CineFovMixin", "HideMixin"], "mixins": ["PowderSnowMixin", "MagmaCollisionMixin"], "injectors": {"defaultRequire": 1}}))
 NAMES = {"amethyst": "Аметистовый", "diamond": "Алмазный", "copper": "Медный", "gold": "Золотой",
          "netherite": "Незеритовый", "lapis": "Лазуритовый", "emerald": "Изумрудный"}
 lang = {"item.discman.discman_butcher": "Discman Butcher", "key.discman.track": "Discman: следующая песня",
@@ -73,3 +73,14 @@ for name, (item, color) in CENTER.items():
 for src, dst in (("golem.geo.json", "geo/golem.geo.json"), ("golem.animation.json", "animations/golem.animation.json"),
                  ("golem.png", "textures/entity/golem.png")):
     put(A + dst, open(src, "rb").read())
+
+# Модели из проектов art/blockbench и анимации GeckoLib.
+for source_dir, resource_dir, pattern in (
+    ("geo", "geo", "*.geo.json"),
+    ("animations", "animations", "*.animation.json"),
+    ("textures", "textures/entity", "*.png"),
+):
+    for source in sorted(glob.glob(f"art/runtime/{source_dir}/{pattern}")):
+        filename = os.path.basename(source)
+        with open(source, "rb") as resource:
+            put(f"{A}{resource_dir}/abilities/{filename}", resource.read())

@@ -36,7 +36,7 @@ public final class Skills {
         LivingEntity target;
         Vec3d start;
         float yaw, pitch;
-        FxEntity fx;
+        FxEntity fx, prop;
         Vec3d foeStart, foeBack, trailEnd;
         ServerWorld world;
         GolemEntity golem;
@@ -207,6 +207,11 @@ public final class Skills {
                 float yaw = (float) Math.toDegrees(Math.atan2(d.z, d.x)) - 90;
                 double height = t < 60 ? t / 10.0 : t < 190 ? 6 : Math.max(0, 6 - (t - 190) / 4.0);
                 move(p, c.start.add(0, height, 0), yaw);
+                if (t == 95) c.prop = fx(p, FxEntity.MIDAS_HAND, c.target.getPos(), c.target.getId(), 125);
+                if (t <= 170 && c.prop != null && c.target.isAlive()) {
+                    c.prop.setPosition(c.target.getX(), c.target.getY(), c.target.getZ());
+                    c.prop.aim(yaw, 0, 0);
+                }
                 if (t % 12 == 0 && t < 60) sound(p, SoundEvents.BLOCK_ANVIL_LAND, 0.6f);
                 if (t == 100) sound(p, SoundEvents.BLOCK_BEACON_ACTIVATE, 0.6f);
                 if (t == 170) {
@@ -242,6 +247,9 @@ public final class Skills {
             if (!w.isSpaceEmpty(p, p.getBoundingBox().offset(next.subtract(from)))) break;
             to = next;
         }
+        double distance = to.distanceTo(from);
+        if (distance > 0.1) fx(p, FxEntity.COPPER_DASH, from.add(0, 0.7, 0), -1, 13)
+                .aim(p.getYaw(), 0, (float) distance);
         int struck = 0;
         for (LivingEntity e : targets(p, new Box(from, to).expand(2.5))) {
             if (struck++ == 3) break;
@@ -294,6 +302,7 @@ public final class Skills {
         Cast c = CASTS.remove(p.getUuid());
         if (c == null) return;
         if (c.fx != null) c.fx.discard();
+        if (c.prop != null) c.prop.discard();
         if (c.kind == FxEntity.MAGMA) sendCamera(p, 0, -1, 0);
         if ((c.kind == FxEntity.GOLD || c.kind == FxEntity.LAPIS_STAGE || c.kind == FxEntity.NETHER_STAGE
                 || c.kind == FxEntity.DIAMOND_STAGE) && p.isAlive() && p.world == c.world) move(p, c.start, c.yaw);

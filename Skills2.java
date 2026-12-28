@@ -6,7 +6,6 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.particle.DustParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -14,7 +13,6 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.Vec3f;
 
 /** Лазурит, изумруд, алмаз, незерит. */
 public final class Skills2 {
@@ -175,12 +173,11 @@ public final class Skills2 {
             }
             case FxEntity.BREATH -> { // красное огненное дыхание
                 Vec3d eye = p.getEyePos(), aim = p.getRotationVector();
-                for (int i = 0; i < 28; i++) {
-                    double d = 1 + p.getRandom().nextDouble() * 6;
-                    Vec3d q = eye.add(aim.multiply(d)).add(p.getRandom().nextGaussian() * d * 0.16,
-                            p.getRandom().nextGaussian() * d * 0.12 - 0.3, p.getRandom().nextGaussian() * d * 0.16);
-                    Skills.particles(w, i % 3 == 0 ? ParticleTypes.FLAME
-                            : new DustParticleEffect(new Vec3f(1f, 0.08f, 0.02f), 2f), q, 1, 0);
+                Vec3d mouth = eye.add(aim.multiply(0.35)).add(0, -0.22, 0);
+                if (t == 1) c.fx = Skills.fx(p, FxEntity.BREATH, mouth, -1, 62);
+                if (c.fx != null) {
+                    c.fx.setPosition(mouth.x, mouth.y, mouth.z);
+                    c.fx.aim(p.getYaw(), p.getPitch(), 6.5f);
                 }
                 if (t % 5 == 0) {
                     Skills.sound(p, SoundEvents.ITEM_FIRECHARGE_USE, 0.7f);
@@ -249,10 +246,17 @@ public final class Skills2 {
             }
             case FxEntity.NETHER_STAGE -> {
                 if (t < SolarDive.IMPACT) hold(c, c.foeStart);
-                if (t >= 18) Skills.move(p, SolarDive.rider(c.foeStart, c.yaw, t), c.yaw);
+                if (t >= SolarDive.MOUNT) {
+                    float poseYaw = t < SolarDive.JUMP ? c.yaw : c.yaw - 37;
+                    Skills.move(p, SolarDive.rider(c.foeStart, c.yaw, t), poseYaw);
+                }
                 else Skills.move(p, c.start, c.yaw);
-                if (t == 18 || t == SolarDive.JUMP) Skills.sound(p, SoundEvents.ITEM_FIRECHARGE_USE, 0.55f);
+                if (t == SolarDive.MOUNT) Skills.sound(p, SoundEvents.BLOCK_BEACON_ACTIVATE, 0.55f);
+                if (t == SolarDive.DIVE) Skills.sound(p, SoundEvents.ENTITY_BLAZE_SHOOT, 0.58f);
+                if (t == SolarDive.JUMP) Skills.sound(p, SoundEvents.ITEM_FIRECHARGE_USE, 1.25f);
                 if (t == SolarDive.IMPACT) {
+                    c.prop = Skills.fx(p, FxEntity.SOLAR_IMPACT, c.foeStart, -1, SolarDive.END - SolarDive.IMPACT);
+                    c.prop.aim(c.yaw, 0, 0);
                     finish(p, c.target, 220);
                     for (LivingEntity foe : Skills.targets(p, new Box(c.foeStart, c.foeStart).expand(7))) {
                         if (foe != c.target && foe.squaredDistanceTo(c.foeStart) < 49
@@ -261,8 +265,8 @@ public final class Skills2 {
                             foe.setOnFireFor(5);
                         }
                     }
-                    Skills.particles(w, ParticleTypes.EXPLOSION_EMITTER, c.foeStart, 6, 2.5);
-                    Skills.particles(w, ParticleTypes.FLAME, c.foeStart.add(0, 1.4, 0), 340, 2.4);
+                    Skills.particles(w, ParticleTypes.EXPLOSION_EMITTER, c.foeStart, 2, 1.7);
+                    Skills.particles(w, ParticleTypes.FLAME, c.foeStart.add(0, 1.4, 0), 90, 2.4);
                     w.playSound(null, c.foeStart.x, c.foeStart.y, c.foeStart.z,
                             SoundEvents.ENTITY_GENERIC_EXPLODE, p.getSoundCategory(), 3, 0.48f);
                 }
