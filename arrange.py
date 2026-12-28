@@ -45,26 +45,59 @@ recipe("discman_butcher", [" QI", "NBI", "SI "], {"Q": mc("quartz"), "I": mc("ir
 
 CENTER = {"amethyst": ("amethyst_shard", (164, 92, 232)), "diamond": ("diamond", (69, 230, 224)),
     "copper": ("copper_ingot", (224, 122, 74)), "gold": ("gold_ingot", (255, 210, 60)),
-    "netherite": ("netherite_ingot", (107, 90, 102)), "lapis": ("lapis_lazuli", (46, 91, 224)),
+    "netherite": ("netherite_ingot", (139, 113, 132)), "lapis": ("lapis_lazuli", (46, 91, 224)),
     "emerald": ("emerald", (47, 224, 106))}
+
+def blend(a, b, amount):
+    amount = max(0.0, min(1.0, amount))
+    return tuple(int(a[i] * (1.0 - amount) + b[i] * amount) for i in range(3))
+
+import math
 for name, (item, color) in CENTER.items():
     recipe("disc_" + name, [" Q ", "ICI", " G "], {"Q": mc("quartz"), "I": mc("iron_ingot"),
         "C": mc(item), "G": mc("glass_pane")})
-    rows = b""
-    for y in range(16):
-        rows += b"\0"
-        for x in range(16):
-            dx, dy = x - 7.5, y - 7.5
-            d = (dx * dx + dy * dy) ** 0.5
-            if d > 7.6: px = (0, 0, 0, 0)
-            elif d > 6.6: px = (20, 20, 26, 255)
-            elif d < 1.3: px = (0, 0, 0, 0)
-            elif d < 2.8: px = (210, 214, 224, 255)
+    size = 128
+    center = (size - 1) / 2.0
+    rows = bytearray()
+    for y in range(size):
+        rows.append(0)
+        for x in range(size):
+            dx, dy = x - center, y - center
+            distance = math.hypot(dx, dy)
+            angle = math.atan2(dy, dx)
+            if distance > 63.4:
+                px = (0, 0, 0, 0)
             else:
-                k = 1.35 if abs(dx + dy) < 2 else 0.75 if abs(dx - dy) < 2 else 1.0
-                px = tuple(min(255, int(c * k)) for c in color) + (255,)
-            rows += bytes(px)
-    put(A + f"textures/item/disc_{name}.png", b"\x89PNG\r\n\x1a\n"
-        + chunk(b"IHDR", struct.pack(">IIBBBBB", 16, 16, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+                edge_alpha = 255 if distance < 62.5 else int(255 * (63.4 - distance) / 0.9)
+                if distance > 59.0:
+                    pulse = 0.5 + 0.5 * math.cos(angle * 2.0 - 0.8)
+                    px = (*blend((24, 27, 38), (236, 244, 255), pulse * 0.82), edge_alpha)
+                elif distance > 55.8:
+                    groove = 0.5 + 0.5 * math.cos(angle * 24)
+                    px = (*blend((35, 38, 48), (210, 221, 239), groove * 0.62), 255)
+                else:
+                    radial = max(0.48, 1.08 - distance / 190.0)
+                    machining = 0.94 + 0.06 * math.sin(angle * 40 + distance * 0.8)
+                    glow = 0.08 * (0.5 + 0.5 * math.sin(angle * 6 + distance * 0.11))
+                    face = tuple(min(255, int(c * radial * machining + 255 * glow)) for c in color)
+                    if abs(distance - 39.0) < 1.0:
+                        face = blend(face, (225, 238, 255), 0.6)
+                    if abs(distance - 31.0) < 1.0:
+                        face = blend(face, (18, 22, 32), 0.62)
+                    if distance < 17.0:
+                        face = blend(face, (20, 23, 34), 0.80)
+                    if distance < 12.0:
+                        gem = 0.72 + 0.28 * max(0.0, math.cos(angle * 4))
+                        face = tuple(min(255, int(c * gem + 255 * (1 - gem) * 0.25)) for c in color)
+                    if distance < 4.0:
+                        face = (245, 249, 255)
+                    notch = abs(distance - 53.0) < 1.8 and abs(math.sin(angle * 4)) < 0.055
+                    if notch:
+                        face = blend(face, (12, 15, 23), 0.78)
+                    px = (*face, 255)
+            rows.extend(px)
+    put(A + f"textures/item/disc_{name}.png", b"\\x89PNG\\r\\n\\x1a\\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b""))
     put(A + f"models/item/disc_{name}.json", json.dumps({"parent": "minecraft:item/generated",
         "textures": {"layer0": "discman:item/disc_" + name}}))
