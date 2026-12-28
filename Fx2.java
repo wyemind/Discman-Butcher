@@ -66,6 +66,36 @@ final class Fx2 {
             p.box(0, 0.87, 0.222, 0.1, 0.11, 0.01, 0x0A100A);
             for (int s : new int[]{-1, 1}) p.box(s * 0.075, 0.8, 0.222, 0.07, 0.13, 0.01, 0x0A100A);
             if (((int) t / 4) % 2 == 0) p.ball(new Vec3d(0, 0.6, 0), 0.45, 0.65, 0.45, 0xFFFFFF, 35, true);
+        } else if (kind == FxEntity.BREATH) {
+            // A layered dragon-fire cone: bright core, ember stream and spiralling flame ribbons.
+            Vec3d up = side.crossProduct(look).normalize();
+            for (int row = 1; row <= 8; row++) {
+                double distance = row * 0.72;
+                double radius = 0.10 + distance * 0.095;
+                for (int i = 0; i < 10; i++) {
+                    double a = i * Math.PI * 2 / 10 + t * 0.08 - row * 0.23;
+                    Vec3d offset = side.multiply(Math.cos(a) * radius).add(up.multiply(Math.sin(a) * radius * 0.7));
+                    Vec3d at = look.multiply(distance).add(offset);
+                    double size = 0.10 + row * 0.012 + 0.025 * Math.sin(t * 0.4 + i);
+                    int color = i % 3 == 0 ? 0xFFF4A0 : i % 3 == 1 ? 0xFF7A18 : 0xD91F08;
+                    p.ball(at, size, size * 1.15, size, color, 225, true);
+                }
+            }
+            for (int ribbon = 0; ribbon < 5; ribbon++) {
+                Vec3d last = look.multiply(0.35);
+                for (int k = 1; k <= 18; k++) {
+                    double u = k / 18.0;
+                    double distance = 6.1 * u;
+                    double a = ribbon * Math.PI * 2 / 5 + t * 0.12 + u * 5.2;
+                    double radius = 0.08 + u * 0.62;
+                    Vec3d next = look.multiply(distance)
+                            .add(side.multiply(Math.cos(a) * radius))
+                            .add(up.multiply(Math.sin(a) * radius * 0.7));
+                    p.tube(last, next, 0.055 * (1 - u * 0.55), 0.025, 5,
+                            ribbon % 2 == 0 ? 0xFFF0A0 : 0xFF4A08, 210, true);
+                    last = next;
+                }
+            }
         } else if (kind == FxEntity.PUDDLE || kind == FxEntity.MAGMA) {
             double s = kind == FxEntity.MAGMA ? 1.1 : 0.85;
             for (int i = 0; i < 16; i++) { // неровная лужа
@@ -83,6 +113,57 @@ final class Fx2 {
             }
             if (kind == FxEntity.MAGMA) p.ball(new Vec3d(0, 0.15, 0), 0.6, 0.4, 0.6, 0xFF5A08, 150, true);
         } else if (kind >= FxEntity.EMERALD_STAGE) stage(e, p, t, delta, here);
+        enhanceSpecialDisc(e, p, t, delta, here, look);
+    }
+
+    /** Extra signature geometry for the three discs being visually upgraded. */
+    private static void enhanceSpecialDisc(FxEntity e, Paint p, float t, float delta, Vec3d here, Vec3d look) {
+        int kind = e.kind();
+        if (kind == FxEntity.MAGMA) {
+            p.ring(new Vec3d(0, 0.12, 0), 1.28, 0.075, 0, t * 0.035, 0xFF6810, 230);
+            p.ring(new Vec3d(0, 0.14, 0), 0.92, 0.035, 0, -t * 0.052, 0xFFD04A, 180);
+            for (int i = 0; i < 10; i++) {
+                double a = i * Math.PI * 2 / 10 + t * 0.025;
+                Vec3d base = new Vec3d(Math.cos(a) * 0.76, 0.10, Math.sin(a) * 0.76);
+                Vec3d tip = base.add(Math.cos(a) * 0.22, 0.28 + 0.11 * Math.sin(t * 0.18 + i), Math.sin(a) * 0.22);
+                p.crystal(base, tip, 0.11, i % 2 == 0 ? 0xFFB32A : 0xFFE36A, 230);
+            }
+        } else if (kind == FxEntity.CREEPER) {
+            Vec3d center = new Vec3d(0, 0.72, 0);
+            p.halo(center, 0.64, 0x45FF72, 45);
+            p.ring(new Vec3d(0, 0.08, 0), 0.78, 0.035, 0, t * 0.095, 0x8EFF70, 220);
+            for (int i = 0; i < 8; i++) {
+                double a = i * Math.PI / 4 - t * 0.07;
+                Vec3d base = center.add(Math.cos(a) * 0.48, Math.sin(t * 0.12 + i) * 0.16, Math.sin(a) * 0.48);
+                Vec3d tip = base.add(Math.cos(a) * 0.27, 0.34 + 0.07 * Math.sin(t * 0.2 + i), Math.sin(a) * 0.27);
+                p.crystal(base, tip, 0.075, i % 2 == 0 ? 0xB4FF7A : 0x30E86A, 220);
+            }
+        } else if (kind == FxEntity.EMERALD_STAGE) {
+            p.ring(new Vec3d(0, 0.08, 0), 3.2, 0.06, 0, t * 0.018, 0x6CFF9B, 185);
+            p.ring(new Vec3d(0, 0.11, 0), 2.45, 0.035, 0, -t * 0.026, 0xD1FFD8, 160);
+            p.halo(new Vec3d(0, 1.7, 0), 2.1, 0x39E878, 28);
+            for (int i = 0; i < 12; i++) {
+                double a = i * Math.PI / 6 + t * 0.018;
+                Vec3d base = new Vec3d(Math.cos(a) * 2.5, 0.12 + Math.sin(t * 0.06 + i) * 0.18, Math.sin(a) * 2.5);
+                Vec3d tip = base.add(Math.cos(a) * 0.55, 0.55 + (i % 3) * 0.12, Math.sin(a) * 0.55);
+                p.crystal(base, tip, 0.14, i % 2 == 0 ? 0xA4FF9B : 0x35D86E, 220);
+            }
+        } else if (kind == FxEntity.NETHER_STAGE) {
+            Entity target = e.world.getEntityById(e.targetId());
+            Vec3d center = target == null ? look.multiply(8).add(0, 4, 0)
+                    : new Vec3d(MathHelper.lerp(delta, target.lastRenderX, target.getX()),
+                    MathHelper.lerp(delta, target.lastRenderY, target.getY()),
+                    MathHelper.lerp(delta, target.lastRenderZ, target.getZ())).subtract(here).add(0, 1.8, 0);
+            p.halo(center, 2.7 + 0.25 * Math.sin(t * 0.12), 0xFF4A08, 72);
+            p.ring(center, 2.4, 0.095, 0.28, t * 0.045, 0xFF7A18, 230);
+            p.ring(center, 3.1, 0.045, -0.22, -t * 0.035, 0xFFD84A, 185);
+            for (int i = 0; i < 12; i++) {
+                double a = i * Math.PI / 6 + t * 0.055;
+                Vec3d base = center.add(Math.cos(a) * 2.1, Math.sin(t * 0.1 + i) * 0.45, Math.sin(a) * 2.1);
+                Vec3d tip = base.add(Math.cos(a) * 0.48, 0.42 + 0.16 * Math.sin(t * 0.17 + i), Math.sin(a) * 0.48);
+                p.crystal(base, tip, 0.13, i % 2 == 0 ? 0xFFB020 : 0xFFF09A, 235);
+            }
+        }
     }
 
     private static void stage(FxEntity e, Paint p, float t, float delta, Vec3d here) {
