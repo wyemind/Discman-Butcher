@@ -7,8 +7,10 @@ final class RhythmMeter {
     private final double[] filters = new double[CROSSOVERS.length * 2];
     private final double[] coefficients = new double[CROSSOVERS.length];
     private final double[] floors = new double[BANDS];
+    private final double[] recent = new double[BANDS];
+    private static final double[] WEIGHTS = {.48, .30, .14, .06, .02};
     private final int sampleRate;
-    private double baseline, previous;
+    private double fluxAverage;
     private long lastBeat = -1;
 
     record Reading(float[] bands, boolean beat) {}
@@ -39,19 +41,23 @@ final class RhythmMeter {
             }
         }
         float[] bands = new float[BANDS];
-        double[] rms = new double[BANDS];
+        double flux = 0;
+        double body = 0;
         for (int band = 0; band < BANDS; band++) {
-            rms[band] = Math.sqrt(squares[band] / (samples * channels));
-            floors[band] += (rms[band] - floors[band]) * (rms[band] > floors[band] ? .025 : .008);
-            double sensitivity = 0.017 + floors[band] * 1.65;
-            bands[band] = (float) Math.min(1, Math.sqrt(rms[band] / sensitivity) * .69);
+            double rms = Math.sqrt(squares[band] / (samples * channels));
+            floors[band] += (rms - floors[band]) * .026;
+            double reference = .023 + floors[band] * 1.05;
+            double rise = Math.max(0, rms - recent[band]);
+            double level = rms / reference;
+            bands[band] = (float) Math.min(1, level * .33 + rise / reference * .66);
+            flux += WEIGHTS[band] * rise / reference;
+            body += WEIGHTS[band] * rms;
+            recent[band] += (rms - recent[band]) * .46;
         }
-        double accent = rms[0] * .7 + rms[1] * .5 + rms[2] * .22;
-        boolean beat = accent > Math.max(.028, baseline * 1.34)
-                && accent - previous > .009 && (lastBeat < 0 || frame - lastBeat > sampleRate * .23);
+        boolean beat = body > .012 && flux > Math.max(.105, fluxAverage * 2.25)
+                && (lastBeat < 0 || frame - lastBeat > sampleRate * .19);
         if (beat) lastBeat = frame;
-        baseline += (accent - baseline) * .049;
-        previous = accent;
+        fluxAverage += (flux - fluxAverage) * .061;
         return new Reading(bands, beat);
     }
 

@@ -1,6 +1,7 @@
 package discman.client;
 
 import discman.Discman;
+import discman.SawAudio;
 import discman.SawCombo;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -15,6 +16,7 @@ import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.render.entity.PlayerEntityRenderer;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 
 public class DiscmanClient implements ClientModInitializer {
@@ -27,7 +29,6 @@ public class DiscmanClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        Discman.CONTROL = DiscPlayer::control;
         ScreenRegistry.register(Discman.HANDLER, DiscScreen::new);
         HudRenderCallback.EVENT.register(RhythmHud::render);
         WorldRenderEvents.START.register(context -> {
@@ -46,10 +47,20 @@ public class DiscmanClient implements ClientModInitializer {
         });
         ClientPlayNetworking.registerGlobalReceiver(Discman.AUDIO_DOWN, (client, handler, buf, sender) -> {
             int type = buf.readByte();
-            java.util.UUID from = buf.readUuid();
-            int length = type == Discman.START ? buf.readInt() : 0;
-            byte[] data = type == Discman.DATA ? buf.readByteArray(Discman.CHUNK) : new byte[0];
-            client.execute(() -> DiscPlayer.receive(type, from, length, data));
+            java.util.UUID id = buf.readUuid();
+            if (type == SawAudio.CONTROL) {
+                int disc = buf.readVarInt();
+                client.execute(() -> DiscPlayer.control(id, disc));
+                return;
+            }
+            if (type == SawAudio.POSITION) {
+                Vec3d position = buf.readBoolean() ? new Vec3d(buf.readDouble(), buf.readDouble(), buf.readDouble()) : null;
+                client.execute(() -> DiscPlayer.position(id, position));
+                return;
+            }
+            int length = type == Discman.START ? buf.readVarInt() : 0;
+            byte[] data = type == Discman.DATA ? buf.readByteArray(Discman.CHUNK) : null;
+            client.execute(() -> DiscPlayer.receive(type, id, length, data));
         });
         net.fabricmc.fabric.api.client.rendereregistry.v1.EntityRendererRegistry.INSTANCE.register(Discman.FX, FxRenderer::new);
         ClientPlayNetworking.registerGlobalReceiver(discman.Skills.CINE, (client, handler, buf, sender) -> {
@@ -83,7 +94,7 @@ public class DiscmanClient implements ClientModInitializer {
             DiscPlayer.tick(client);
             ComboDisplay.tick(client);
             boolean holding = client.player != null && client.player.getMainHandStack().isOf(Discman.ITEM);
-            while (next.wasPressed()) if (holding && DiscPlayer.playing()) DiscPlayer.nextTrack();
+            while (next.wasPressed()) if (holding && DiscPlayer.controls(client.player.getMainHandStack())) DiscPlayer.nextTrack();
             if (holding && client.currentScreen == null && client.options.attackKey.isPressed()) {
                 if (client.player.age % 5 == 0) ClientPlayNetworking.send(Discman.SAW, PacketByteBufs.create());
             }

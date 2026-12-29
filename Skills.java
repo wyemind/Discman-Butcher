@@ -79,8 +79,8 @@ public final class Skills {
         int disc = disc(p);
         Skills2.sawEffect(p, disc, at);
         if (disc == COPPER) {
-            particles(w, ParticleTypes.ELECTRIC_SPARK, at, 25, 0.5);
-            if (p.getRandom().nextInt(4) == 0) fx(p, FxEntity.BOLT, e.getPos(), -1, 6);
+            copperSawEffect(p, e);
+            return;
         } else if (disc == GOLD) {
             particles(w, new ItemStackParticleEffect(ParticleTypes.ITEM, new ItemStack(Items.GOLD_NUGGET)), at, 14, 0.4);
         }
@@ -93,6 +93,19 @@ public final class Skills {
                     at.add(p.getRandom().nextGaussian() * 0.4, p.getRandom().nextGaussian() * 0.4,
                             p.getRandom().nextGaussian() * 0.4), 1, 0);
         }
+    }
+
+    public static void copperSawEffect(ServerPlayerEntity player, LivingEntity target) {
+        boolean finish = !target.isAlive();
+        float height = target.getHeight();
+        Vec3d at = target.getPos().add(0, height * .52, 0);
+        Vec3d direction = at.subtract(player.getEyePos());
+        float yaw = (float) Math.toDegrees(Math.atan2(-direction.x, direction.z));
+        float scaledHeight = Math.max(.45f, height);
+        fx(player, finish ? FxEntity.COPPER_FINISH : FxEntity.COPPER_CONTACT,
+                at, target.getId(), finish ? 19 : 9).aim(yaw, 0, scaledHeight);
+        if (finish) player.getWorld().playSound(null, at.x, at.y, at.z, SoundEvents.ENTITY_LIGHTNING_BOLT_IMPACT,
+                player.getSoundCategory(), .60f, 1.35f);
     }
 
     private static void use(ServerPlayerEntity p, int key) {

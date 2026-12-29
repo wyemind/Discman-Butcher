@@ -1,6 +1,7 @@
 package discman.client;
 
 import discman.Discman;
+import discman.SawAudio;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -13,19 +14,22 @@ import javazoom.jl.decoder.*;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.client.render.Camera;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.text.LiteralText;
 import net.minecraft.util.Util;
+import net.minecraft.util.math.Vec3d;
 
 /** Плеер mp3: своя музыка из .minecraft/discman и музыка игроков рядом. */
 public final class DiscPlayer {
     private static final int MAX_SONGS = 5;
     private static int disc = -1, track;
     private static volatile Playback current;
+    private static UUID emitter;
     private static final Map<UUID, Playback> REMOTE = new HashMap<>();
+    private static final Map<UUID, Vec3d> POSITIONS = new HashMap<>();
     private static final Map<UUID, byte[]> INCOMING = new HashMap<>();
     private static final Map<UUID, Integer> FILLED = new HashMap<>();
     private static byte[] upload;
@@ -47,7 +51,7 @@ public final class DiscPlayer {
         final ConcurrentLinkedQueue<Beat> beats = new ConcurrentLinkedQueue<>();
         final ConcurrentLinkedQueue<Spectrum> spectra = new ConcurrentLinkedQueue<>();
         volatile boolean stop, paused, finished;
-        volatile float volume = 0;
+        volatile AudioSpace.Stereo gain = AudioSpace.SILENT;
         volatile SourceDataLine line;
 
         Playback(byte[] mp3, float base) {
@@ -70,15 +74,17 @@ public final class DiscPlayer {
                 RhythmMeter meter = null;
                 long written = 0;
                 float shift = 0;
+                float left = 0, right = 0;
+                byte[] bytes = new byte[0];
                 Header header;
                 while (!stop && (header = stream.readFrame()) != null) {
                     SampleBuffer out = (SampleBuffer) decoder.decodeFrame(header, stream);
                     short[] data = out.getBuffer();
                     int length = out.getBufferLength(), channels = out.getChannelCount(), rate = out.getSampleFrequency();
                     if (line == null) {
-                        AudioFormat format = new AudioFormat(rate, 16, channels, true, false);
+                        AudioFormat format = new AudioFormat(rate, 16, 2, true, false);
                         SourceDataLine opened = AudioSystem.getSourceDataLine(format);
-                        opened.open(format, rate * channels * 2 / 5);
+                        opened.open(format, rate * 4 * 3 / 20);
                         opened.start();
                         line = opened;
                         meter = new RhythmMeter(rate);
@@ -88,19 +94,27 @@ public final class DiscPlayer {
                         RhythmMeter.Reading reading = meter.read(data, length, channels, written);
                         spectra.add(new Spectrum(written, reading.bands()));
                         if (reading.beat()) {
-                            shift = (shift + .074f) % 1;
+                            shift = (shift + .19f) % 1;
                             beats.add(new Beat(written, (base + shift) % 1));
                         }
                     }
-                    byte[] bytes = new byte[length * 2];
-                    for (int i = 0; i < length; i++) {
-                        int s = (int) (data[i] * volume);
-                        bytes[i * 2] = (byte) s;
-                        bytes[i * 2 + 1] = (byte) (s >> 8);
+                    if (bytes.length < frames * 4) bytes = new byte[frames * 4];
+                    AudioSpace.Stereo target = gain;
+                    float leftStep = (target.left() - left) / frames, rightStep = (target.right() - right) / frames;
+                    for (int frame = 0, sample = 0; frame < frames; frame++, sample += channels) {
+                        left += leftStep;
+                        right += rightStep;
+                        int l = (int) (data[sample] * left);
+                        int r = (int) (data[sample + channels - 1] * right);
+                        int i = frame * 4;
+                        bytes[i] = (byte) l;
+                        bytes[i + 1] = (byte) (l >> 8);
+                        bytes[i + 2] = (byte) r;
+                        bytes[i + 3] = (byte) (r >> 8);
                     }
                     while (paused && !stop) sleep(50);
                     if (stop) break;
-                    line.write(bytes, 0, bytes.length);
+                    line.write(bytes, 0, frames * 4);
                     written += frames;
                     stream.closeFrame();
                 }
@@ -146,20 +160,22 @@ public final class DiscPlayer {
     }
 
     private static void play() {
-        stop();
-        if (disc < 0) return;
+        if (disc < 0 || emitter == null) return;
         String name = Discman.DISCS[disc];
         folder(name);
         List<Path> list = songs(root().resolve(name));
-        if (list.isEmpty()) { say("Положи mp3 в папку discman/" + name); return; }
+        if (list.isEmpty()) { stop(); say("Положи mp3 в папку discman/" + name); return; }
         Path song = list.get(Math.floorMod(track, list.size()));
         byte[] bytes;
         try {
             bytes = Files.readAllBytes(song);
         } catch (IOException e) {
+            stop();
             say("Не удалось прочитать файл");
             return;
         }
+        if (current != null) current.halt();
+        upload = null;
         hue = hueOf(disc);
         colorPhase = hue;
         Arrays.fill(targetBands, 0);
@@ -167,14 +183,13 @@ public final class DiscPlayer {
         current.start();
         changedAt = Util.getMeasuringTimeMs();
         say("♪ " + song.getFileName());
-        MinecraftClient c = MinecraftClient.getInstance();
-        if (c.world != null && c.world.getPlayers().size() > 1 && ClientPlayNetworking.canSend(Discman.AUDIO_UP)) {
-            if (bytes.length > Discman.MAX_BYTES) say("Файл больше 10 МБ: слышно только тебе");
-            else {
-                PacketByteBuf buf = PacketByteBufs.create();
-                buf.writeByte(Discman.START);
-                buf.writeInt(bytes.length);
-                ClientPlayNetworking.send(Discman.AUDIO_UP, buf);
+        if (ClientPlayNetworking.canSend(Discman.AUDIO_UP)) {
+            boolean shareable = bytes.length <= Discman.MAX_BYTES;
+            PacketByteBuf buf = packet(Discman.START, emitter);
+            buf.writeVarInt(shareable ? bytes.length : 0);
+            ClientPlayNetworking.send(Discman.AUDIO_UP, buf);
+            if (shareable && MinecraftClient.getInstance().world != null
+                    && MinecraftClient.getInstance().world.getPlayers().size() > 1) {
                 upload = bytes;
                 uploaded = 0;
             }
@@ -186,25 +201,38 @@ public final class DiscPlayer {
         current = null;
         upload = null;
         Arrays.fill(targetBands, 0);
-        if (p == null) return;
-        p.halt();
-        if (MinecraftClient.getInstance().player != null && ClientPlayNetworking.canSend(Discman.AUDIO_UP)) {
-            PacketByteBuf buf = PacketByteBufs.create();
-            buf.writeByte(Discman.STOP);
-            ClientPlayNetworking.send(Discman.AUDIO_UP, buf);
-        }
+        if (p != null) p.halt();
+        if (emitter == null) return;
+        if (p != null && MinecraftClient.getInstance().player != null && ClientPlayNetworking.canSend(Discman.AUDIO_UP))
+            ClientPlayNetworking.send(Discman.AUDIO_UP, packet(Discman.STOP, emitter));
+        POSITIONS.remove(emitter);
+        emitter = null;
     }
 
-    public static void control(ItemStack saw) {
-        int index = Discman.inserted(saw);
-        if (index < 0) { say("Нет диска: Shift + ПКМ, чтобы вставить"); return; }
-        if (current != null) { stop(); say("Стоп"); return; }
+    static void control(UUID id, int index) {
+        if (index < 0 || index >= Discman.DISCS.length) return;
+        if (current != null && id.equals(emitter)) { stop(); say("Стоп"); return; }
+        stop();
+        emitter = id;
         if (index != disc) track = 0;
         disc = index;
         play();
     }
     public static void nextTrack() { track++; play(); }
     public static boolean playing() { return current != null; }
+    static boolean controls(ItemStack saw) { return current != null && emitter != null && emitter.equals(SawAudio.id(saw)); }
+
+    static boolean playing(ItemStack saw) {
+        UUID id = SawAudio.id(saw);
+        return controls(saw) || (id != null && REMOTE.containsKey(id));
+    }
+
+    private static PacketByteBuf packet(int type, UUID id) {
+        PacketByteBuf packet = PacketByteBufs.create();
+        packet.writeByte(type);
+        packet.writeUuid(id);
+        return packet;
+    }
     static int bandCount() { return bands.length; }
     static float band(int index) { return bands[index]; }
     public static float visualHue() { return colorPhase; }
@@ -226,7 +254,7 @@ public final class DiscPlayer {
         if (delta <= 0) return;
         visualTime = now;
         if (MinecraftClient.getInstance().isPaused()) return;
-        pulse *= (float) Math.exp(-delta / 155);
+        pulse *= (float) Math.exp(-delta / 110);
         Playback p = current;
         if (p != null && p.line != null) {
             long frame = p.line.getLongFramePosition();
@@ -241,38 +269,60 @@ public final class DiscPlayer {
             }
         }
         for (int i = 0; i < bands.length; i++) {
-            float speed = targetBands[i] > bands[i] ? 42 : 180;
+            float speed = targetBands[i] > bands[i] ? 22 : 76;
             bands[i] += (targetBands[i] - bands[i]) * (1 - (float) Math.exp(-delta / speed));
         }
-        float target = playing() ? hue : (now % 9000L) / 9000f;
+        float target = playing() ? hue + (now % 1800L) / 1800f * .09f : (now % 4200L) / 4200f;
         float advance = target - colorPhase + .5f;
         advance -= (float) Math.floor(advance);
-        colorPhase += (advance - .5f) * (1 - (float) Math.exp(-delta / 92));
+        colorPhase += (advance - .5f) * (1 - (float) Math.exp(-delta / 63));
         colorPhase -= (float) Math.floor(colorPhase);
     }
 
-    /** Пакет с чужой музыкой. */
-    public static void receive(int type, UUID from, int length, byte[] data) {
+    static void receive(int type, UUID id, int length, byte[] data) {
         if (type == Discman.START && length > 0 && length <= Discman.MAX_BYTES) {
-            INCOMING.put(from, new byte[length]);
-            FILLED.put(from, 0);
-        } else if (type == Discman.DATA && INCOMING.containsKey(from)) {
-            byte[] all = INCOMING.get(from);
-            int at = FILLED.get(from);
+            Playback old = REMOTE.remove(id);
+            if (old != null) old.halt();
+            INCOMING.put(id, new byte[length]);
+            FILLED.put(id, 0);
+        } else if (type == Discman.DATA && INCOMING.containsKey(id)) {
+            byte[] all = INCOMING.get(id);
+            int at = FILLED.get(id);
             if (at + data.length > all.length) return;
             System.arraycopy(data, 0, all, at, data.length);
-            FILLED.put(from, at + data.length);
+            FILLED.put(id, at + data.length);
             if (at + data.length == all.length) {
-                Playback p = new Playback(all, 0.6f);
-                REMOTE.put(from, p);
-                INCOMING.remove(from);
+                Playback p = new Playback(all, .6f);
+                REMOTE.put(id, p);
+                INCOMING.remove(id);
+                FILLED.remove(id);
                 p.start();
             }
-            return;
+        } else if (type == Discman.STOP) {
+            if (id.equals(emitter)) {
+                if (current != null) current.halt();
+                current = null;
+                emitter = null;
+                upload = null;
+                Arrays.fill(targetBands, 0);
+            }
+            Playback old = REMOTE.remove(id);
+            if (old != null) old.halt();
+            INCOMING.remove(id);
+            FILLED.remove(id);
+            POSITIONS.remove(id);
         }
-        Playback old = REMOTE.remove(from);
-        if (old != null) old.halt();
-        if (type == Discman.STOP) INCOMING.remove(from);
+    }
+
+    static void position(UUID id, Vec3d position) {
+        if (position == null) POSITIONS.remove(id);
+        else POSITIONS.put(id, position);
+    }
+
+    private static AudioSpace.Stereo gain(Camera camera, Vec3d source, float volume) {
+        if (source == null) return AudioSpace.SILENT;
+        Vec3d offset = source.subtract(camera.getPos());
+        return AudioSpace.mix(offset.x, offset.y, offset.z, camera.getYaw(), volume);
     }
 
     public static void tick(MinecraftClient c) {
@@ -281,6 +331,8 @@ public final class DiscPlayer {
             REMOTE.values().forEach(Playback::halt);
             REMOTE.clear();
             INCOMING.clear();
+            FILLED.clear();
+            POSITIONS.clear();
             return;
         }
         // папка появляется, как только диск оказался в инвентаре (после крафта)
@@ -290,39 +342,44 @@ public final class DiscPlayer {
         }
         for (int i = 0; i < 2 && upload != null; i++) {
             int size = Math.min(Discman.CHUNK, upload.length - uploaded);
-            PacketByteBuf buf = PacketByteBufs.create();
-            buf.writeByte(Discman.DATA);
+            PacketByteBuf buf = packet(Discman.DATA, emitter);
             buf.writeByteArray(Arrays.copyOfRange(upload, uploaded, uploaded + size));
             ClientPlayNetworking.send(Discman.AUDIO_UP, buf);
             uploaded += size;
             if (uploaded >= upload.length) upload = null;
         }
-        if (current != null && !c.player.isAlive()) stop();
         float volume = c.options.getSoundVolume(SoundCategory.MASTER) * c.options.getSoundVolume(SoundCategory.RECORDS);
+        Camera camera = c.gameRenderer.getCamera();
 
-        REMOTE.entrySet().removeIf(e -> {
-            Playback p = e.getValue();
-            PlayerEntity owner = c.world.getPlayerByUuid(e.getKey());
-            p.volume = owner == null ? 0 : volume * Math.max(0, 1 - c.player.distanceTo(owner) / 48f);
+        REMOTE.entrySet().removeIf(entry -> {
+            Playback p = entry.getValue();
+            p.gain = gain(camera, POSITIONS.get(entry.getKey()), volume);
             p.paused = c.isPaused();
             return p.finished || !p.isAlive();
         });
-        boolean heard = REMOTE.values().stream().anyMatch(p -> p.volume > 0);
-        if (current != null || heard) c.getMusicTracker().stop(); // музыка игры уступает пиле
 
-        // диск в пиле поменяли: сразу переключаемся на его песни
-        if (current != null && c.player.getMainHandStack().isOf(Discman.ITEM)) {
-            int now = Discman.inserted(c.player.getMainHandStack());
+        ItemStack held = c.player.getMainHandStack();
+        boolean heldEmitter = controls(held);
+        if (heldEmitter) {
+            int now = Discman.inserted(held);
             if (now != disc) {
                 if (now < 0) stop();
                 else { disc = now; track = 0; play(); }
             }
         }
         Playback p = current;
-        if (p == null) return;
-        p.paused = c.isPaused();
-        p.volume = volume;
-        if (p.finished) nextTrack();
-        else if (!p.isAlive()) stop();
+        if (p != null) {
+            Vec3d source = heldEmitter ? c.player.getEyePos() : POSITIONS.get(emitter);
+            p.paused = c.isPaused();
+            p.gain = gain(camera, source, volume);
+            if (p.finished) nextTrack();
+            else if (!p.isAlive()) stop();
+        }
+        if ((p != null && audible(p)) || REMOTE.values().stream().anyMatch(DiscPlayer::audible))
+            c.getMusicTracker().stop();
+    }
+
+    private static boolean audible(Playback p) {
+        return Math.max(p.gain.left(), p.gain.right()) > .002f;
     }
 }

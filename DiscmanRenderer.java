@@ -34,7 +34,7 @@ public final class DiscmanRenderer implements BuiltinItemRendererRegistry.Dynami
         this.out = consumers.getBuffer(RenderLayer.getEntityCutoutNoCull(WHITE));
         this.light = light;
         this.overlay = overlay;
-        boolean playing = DiscPlayer.playing();
+        boolean playing = DiscPlayer.playing(stack);
         float time = (Util.getMeasuringTimeMs() % 1000000L) / 1000f;
         boolean cutting = MinecraftClient.getInstance().options.attackKey.isPressed();
         float pulse = DiscPlayer.pulse;

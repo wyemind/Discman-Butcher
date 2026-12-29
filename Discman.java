@@ -1,21 +1,17 @@
 package discman;
 
-import java.util.*;
-import java.util.function.Consumer;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricEntityTypeBuilder;
 import net.minecraft.entity.EntityDimensions;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.SpawnGroup;
-import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.screenhandler.v1.ScreenHandlerRegistry;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.*;
-import net.minecraft.network.PacketByteBuf;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.screen.ScreenHandlerType;
 import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
@@ -36,9 +32,6 @@ public class Discman implements ModInitializer {
     public static final Identifier AUDIO_DOWN = new Identifier("discman", "audio_down");
     public static final int START = 0, DATA = 1, STOP = 2, MAX_BYTES = 10_000_000, CHUNK = 30_000;
 
-    /** Клиент подставляет сюда плеер. */
-    public static Consumer<ItemStack> CONTROL = stack -> {};
-
     /** id диска и его цвет. Способности добавим позже. */
     public static final String[] DISCS = {"amethyst", "diamond", "copper", "gold", "netherite", "lapis", "emerald"};
     public static final int[] COLORS = {0xA45CE8, 0x45E6E0, 0xE07A4A, 0xFFD23C, 0x6B5A66, 0x2E5BE0, 0x2FE06A};
@@ -54,7 +47,7 @@ public class Discman implements ModInitializer {
             if (user.isSneaking()) { // меню диска
                 if (!world.isClient) user.openHandledScreen(new SimpleNamedScreenHandlerFactory(
                         (id, inv, p) -> new DiscHandler(id, inv), new LiteralText("Discman Butcher")));
-            } else if (world.isClient) CONTROL.accept(stack);
+            } else if (user instanceof ServerPlayerEntity player) SawAudio.control(player, stack);
             return TypedActionResult.consume(stack);
         }
     };
@@ -77,9 +70,6 @@ public class Discman implements ModInitializer {
             new Identifier("discman", "golem"), FabricEntityTypeBuilder.create(SpawnGroup.MISC, GolemEntity::new)
                     .dimensions(EntityDimensions.fixed(2.0f, 2.8f)).build());
 
-    private static final Map<UUID, Set<UUID>> LISTENERS = new HashMap<>();
-    private static final Map<UUID, Integer> SENT = new HashMap<>();
-
     @Override
     public void onInitialize() {
         software.bernie.geckolib3.GeckoLib.initialize();
@@ -95,49 +85,7 @@ public class Discman implements ModInitializer {
         HANDLER = ScreenHandlerRegistry.registerSimple(new Identifier("discman", "disc"), DiscHandler::new);
         ServerPlayNetworking.registerGlobalReceiver(SAW, (server, player, handler, buf, sender) ->
                 server.execute(() -> saw(player)));
-        // музыка: сервер только пересылает её игрокам рядом, нигде не сохраняет
-        ServerPlayNetworking.registerGlobalReceiver(AUDIO_UP, (server, player, handler, buf, sender) -> {
-            int type = buf.readByte();
-            int length = type == START ? buf.readInt() : 0;
-            byte[] data = type == DATA ? buf.readByteArray(CHUNK) : new byte[0];
-            server.execute(() -> relay(player, type, length, data));
-        });
-    }
-
-    private static void relay(ServerPlayerEntity from, int type, int length, byte[] data) {
-        UUID id = from.getUuid();
-        if (type == START) {
-            stopFor(from);
-            if (length <= 0 || length > MAX_BYTES) return;
-            Set<UUID> near = new HashSet<>();
-            for (ServerPlayerEntity p : from.getWorld().getPlayers())
-                if (p != from && p.distanceTo(from) < 64 && ServerPlayNetworking.canSend(p, AUDIO_DOWN)) near.add(p.getUuid());
-            LISTENERS.put(id, near);
-            SENT.put(id, 0);
-        } else if (type == DATA) {
-            int total = SENT.getOrDefault(id, 0) + data.length;
-            if (total > MAX_BYTES) return;
-            SENT.put(id, total);
-        }
-        for (UUID listener : LISTENERS.getOrDefault(id, Set.of())) {
-            ServerPlayerEntity p = from.getServer().getPlayerManager().getPlayer(listener);
-            if (p != null) send(p, id, type, length, data);
-        }
-        if (type == STOP) LISTENERS.remove(id);
-    }
-    private static void stopFor(ServerPlayerEntity from) {
-        for (UUID listener : LISTENERS.getOrDefault(from.getUuid(), Set.of())) {
-            ServerPlayerEntity p = from.getServer().getPlayerManager().getPlayer(listener);
-            if (p != null) send(p, from.getUuid(), STOP, 0, new byte[0]);
-        }
-    }
-    private static void send(ServerPlayerEntity to, UUID from, int type, int length, byte[] data) {
-        PacketByteBuf buf = PacketByteBufs.create();
-        buf.writeByte(type);
-        buf.writeUuid(from);
-        if (type == START) buf.writeInt(length);
-        if (type == DATA) buf.writeByteArray(data);
-        ServerPlayNetworking.send(to, AUDIO_DOWN, buf);
+        SawAudio.register();
     }
 
     private static void saw(ServerPlayerEntity p) {

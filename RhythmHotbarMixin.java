@@ -10,7 +10,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(InGameHud.class)
 public abstract class RhythmHotbarMixin {
-    @Inject(method = "renderHotbar", at = @At("TAIL"))
+    @Inject(method = "renderHotbar", at = @At(value = "INVOKE",
+            target = "Lcom/mojang/blaze3d/systems/RenderSystem;enableBlend()V", ordinal = 0, remap = false))
     private void discman$hotbar(float delta, MatrixStack matrices, CallbackInfo info) {
         RhythmHud.hotbar(matrices);
     }

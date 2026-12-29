@@ -42,13 +42,15 @@ public final class RhythmHud {
         BufferBuilder buffer = begin();
         for (int i = 0; i < count; i++) {
             float y = height * (i + .5f) / count;
-            float half = height / (2f * count) * (.77f + DiscPlayer.band(i) * .17f);
-            float energy = Math.min(1, DiscPlayer.band(i) * .91f + pulse * .16f);
-            float reaches = width / 6f * (.26f + .74f * energy);
+            float band = DiscPlayer.band(i);
+            float beat = pulse * (1 - i * .085f);
+            float energy = Math.min(1, band * .66f + beat * .88f);
+            float half = height / (2f * count) * (.70f + energy * .29f);
+            float reaches = width / 6f * (.15f + .85f * energy);
             int color = color(i);
-            float opacity = .058f + energy * .135f;
+            float opacity = .09f + energy * .21f;
             sideBand(buffer, matrix, 0, 1, y, half, reaches, color, opacity);
-            sideBand(buffer, matrix, width, -1, y, half, reaches * (.80f + .20f * DiscPlayer.band(i)), color, opacity);
+            sideBand(buffer, matrix, width, -1, y, half, reaches * (.85f + .15f * band), color, opacity);
         }
         if (tier > 0 && client.options.getPerspective().isFirstPerson()) {
             float glow = (0.068f + .048f * tier) * (.83f + .17f * MathHelper.sin(now % 4400 / 700f) + pulse * .23f);
@@ -67,15 +69,15 @@ public final class RhythmHud {
 
     private static void sideBand(BufferBuilder buffer, Matrix4f matrix, float x, float direction, float y, float half,
                                  float length, int color, float alpha) {
-        float mid = x + direction * length * .56f, end = x + direction * length;
+        float mid = x + direction * length * .66f, end = x + direction * length;
         vertex(buffer, matrix, x, y - half, color, alpha);
-        vertex(buffer, matrix, mid, y - half * .82f, color, alpha * .57f);
-        vertex(buffer, matrix, mid, y + half * .83f, color, alpha * .47f);
+        vertex(buffer, matrix, mid, y - half * .82f, color, alpha * .70f);
+        vertex(buffer, matrix, mid, y + half * .83f, color, alpha * .57f);
         vertex(buffer, matrix, x, y + half, color, alpha * .76f);
-        vertex(buffer, matrix, mid, y - half * .82f, color, alpha * .57f);
+        vertex(buffer, matrix, mid, y - half * .82f, color, alpha * .70f);
         vertex(buffer, matrix, end, y - half * .55f, color, 0);
         vertex(buffer, matrix, end, y + half * .60f, color, 0);
-        vertex(buffer, matrix, mid, y + half * .83f, color, alpha * .47f);
+        vertex(buffer, matrix, mid, y + half * .83f, color, alpha * .57f);
     }
 
     public static void hotbar(MatrixStack matrices) {
@@ -83,14 +85,33 @@ public final class RhythmHud {
         if (!holding(client) || CineCamera.activeShot() != 0) return;
         int x = client.getWindow().getScaledWidth() / 2 - 90, y = client.getWindow().getScaledHeight() - 21;
         int selected = client.player.getInventory().selectedSlot;
+        float time = (Util.getMeasuringTimeMs() % 3600L) / 3600f;
+        float pulse = DiscPlayer.pulse;
+        matrices.push();
+        matrices.translate(0, 0, -89);
         BufferBuilder buffer = begin();
         Matrix4f matrix = matrices.peek().getPositionMatrix();
         for (int slot = 0; slot < 9; slot++) {
-            float a = slot == selected ? .70f : .28f;
-            float response = .61f + .39f * Math.max(DiscPlayer.pulse, DiscPlayer.band(slot % OFFSETS.length));
-            trim(buffer, matrix, x + slot * 20, y, 19, 20, slot, a * response);
+            float wave = .5f + .5f * MathHelper.sin((time * 2 - slot / 9f) * 2 * (float) Math.PI);
+            float beat = Math.max(pulse * (.6f + .4f * wave), DiscPlayer.band(slot % OFFSETS.length) * .55f);
+            float position = x + slot * 20;
+            int left = hotbarColor(time, slot), right = hotbarColor(time, slot + 1);
+            float fill = .22f + .09f * wave + .27f * beat + (slot == selected ? .13f : 0);
+            quad(buffer, matrix, position + 1, y + 1, position + 19, y + 19,
+                    left, right, fill, fill * .83f, fill * .56f, fill);
+            float edge = .48f + wave * .19f + beat * .28f;
+            quad(buffer, matrix, position, y, position + 20, y + 1.5f,
+                    left, right, edge, edge, edge * .72f, edge * .72f);
+            quad(buffer, matrix, position, y + 18.5f, position + 20, y + 20,
+                    left, right, edge * .65f, edge * .65f, edge, edge);
         }
         end();
+        matrices.pop();
+    }
+
+    private static int hotbarColor(float time, int slot) {
+        float hue = DiscPlayer.visualHue() + time + slot * .105f;
+        return MathHelper.hsvToRgb(hue - MathHelper.floor(hue), .87f, .99f);
     }
 
     public static void inventorySlot(MatrixStack matrices, Slot slot) {

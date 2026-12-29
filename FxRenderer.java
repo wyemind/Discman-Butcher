@@ -28,6 +28,15 @@ public class FxRenderer extends GeoEntityRenderer<FxEntity> {
             case FxEntity.SHARD -> IceSkillsFx.projectile(p, Vec3d.fromPolar(e.aimPitch(), e.aimYaw()), camera, t, e.getId());
             case FxEntity.COPPER_DASH -> CopperDashFx.trail(p, Vec3d.fromPolar(0, e.aimYaw()), camera, e.length(), t, e.getId());
             case FxEntity.DASH_STRIKE -> CopperDashFx.strike(p, camera, t, e.getId());
+            case FxEntity.COPPER_CONTACT, FxEntity.COPPER_FINISH -> {
+                boolean finish = e.kind() == FxEntity.COPPER_FINISH;
+                Entity target = finish ? null : e.world.getEntityById(e.targetId());
+                Vec3d offset = target == null ? Vec3d.ZERO : lerped(target, delta).add(0, e.length() * .52, 0).subtract(here);
+                m.push();
+                m.translate(offset.x, offset.y, offset.z);
+                CopperSawFx.render(p, camera.subtract(offset), Vec3d.fromPolar(0, e.aimYaw()), e.length(), t, e.getId(), finish);
+                m.pop();
+            }
             case FxEntity.ORB -> AbilityLight.lightningBall(p, Vec3d.ZERO, camera, 1.29, t);
             case FxEntity.BREATH -> AbilityLight.breath(p, Vec3d.fromPolar(e.aimPitch(), e.aimYaw()), camera, 6.25, t);
             case FxEntity.BEAM, FxEntity.BIG_BEAM -> {

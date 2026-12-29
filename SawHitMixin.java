@@ -2,6 +2,7 @@ package discman.mixin;
 
 import discman.Discman;
 import discman.SawCombo;
+import discman.Skills;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
@@ -17,9 +18,11 @@ public abstract class SawHitMixin {
             target = "Lnet/minecraft/entity/Entity;damage(Lnet/minecraft/entity/damage/DamageSource;F)Z"))
     private boolean discman$scoreHit(Entity target, DamageSource source, float amount) {
         boolean hit = target.damage(source, amount);
-        if (hit && target instanceof LivingEntity && !(target instanceof discman.FxEntity)
-                && (Object) this instanceof ServerPlayerEntity player && player.getMainHandStack().isOf(Discman.ITEM))
+        if (hit && target instanceof LivingEntity living && !(target instanceof discman.FxEntity)
+                && (Object) this instanceof ServerPlayerEntity player && player.getMainHandStack().isOf(Discman.ITEM)) {
             SawCombo.hit(player, target);
+            if (Skills.disc(player) == Skills.COPPER) Skills.copperSawEffect(player, living);
+        }
         return hit;
     }
 }
