@@ -1,6 +1,7 @@
 package discman.client;
 
 import discman.FxEntity;
+import discman.CopperRicochet;
 import discman.SolarDive;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.Perspective;
@@ -14,6 +15,7 @@ import net.minecraft.world.RaycastContext;
 public final class CineCamera {
     private static int shot, subjectId, targetId, length, time;
     private static Vec3d pos, look, origin, targetPosition;
+    private static FxEntity ricochet;
     private static Perspective previous;
     private static net.minecraft.world.World world;
     private static float yaw;
@@ -26,6 +28,7 @@ public final class CineCamera {
         world = c.world;
         shot = kind; subjectId = subject; targetId = target; length = ticks; time = 0;
         pos = look = origin = targetPosition = null;
+        ricochet = null;
         yaw = c.player.getYaw();
         c.options.setPerspective(Perspective.THIRD_PERSON_BACK);
     }
@@ -37,6 +40,7 @@ public final class CineCamera {
     private static void stop(MinecraftClient client) {
         if (shot != 0) client.options.setPerspective(previous);
         shot = 0;
+        ricochet = null;
         world = null;
     }
     public static int shotOf(Entity e) { return shot != 0 && e.getId() == subjectId ? shot : 0; }
@@ -45,7 +49,8 @@ public final class CineCamera {
     public static int time() { return time; }
     /** Во время ульты видны только герой и враг. */
     public static boolean hides(Entity e) {
-        return shot != 0 && shot != FxEntity.MAGMA && e.getId() != subjectId && e.getId() != targetId && !(e instanceof FxEntity) && !(e instanceof discman.GolemEntity);
+        return shot != 0 && shot != FxEntity.MAGMA && shot != FxEntity.COPPER && e.getId() != subjectId
+                && e.getId() != targetId && !(e instanceof FxEntity) && !(e instanceof discman.GolemEntity);
     }
 
     public static double fieldOfView(double base, float delta) {
@@ -75,9 +80,20 @@ public final class CineCamera {
         Vec3d face = Vec3d.fromPolar(0, yaw), side = new Vec3d(-face.z, 0, face.x);
         int part;
         if (shot == FxEntity.COPPER) {
-            part = t < 46 ? 0 : 1;
-            if (part == 0) { want = at.add(face.multiply(6.5 - t * 0.03)).add(side.multiply(2)).add(0, 0.8, 0); to = at.add(0, 2.6, 0); }
-            else { want = at.add(side.multiply(9)).subtract(face.multiply(4)).add(0, 4, 0); to = at.add(face.multiply((t - 46) * 0.3)).add(0, 1.5, 0); }
+            part = t < CopperRicochet.RELEASE ? 0 : 1;
+            if (part == 0) {
+                want = at.add(face.multiply(6.5 - t * .03)).add(side.multiply(2)).add(0, .8, 0);
+                to = at.add(0, 2.6, 0);
+            } else {
+                if (ricochet == null) {
+                    ricochet = c.world.getEntitiesByClass(FxEntity.class, s.getBoundingBox().expand(44),
+                            e -> e.kind() == FxEntity.ORB && e.ownerId() == subjectId && !e.isRemoved())
+                            .stream().findFirst().orElse(null);
+                }
+                if (ricochet != null && !ricochet.isRemoved()) targetPosition = lerped(ricochet, delta);
+                to = targetPosition == null ? at.add(0, 4.2, 0) : targetPosition;
+                want = to.add(side.multiply(8)).subtract(face.multiply(4)).add(0, 3.6, 0);
+            }
         } else if (shot == FxEntity.AMETHYST) {
             part = t < 30 ? 0 : t < 72 ? 1 : 2;
             if (part == 0) { want = at.add(face.multiply(2.6 - t * 0.02)).add(0, 1.8, 0); to = at.add(0, 1.6, 0); }
@@ -169,8 +185,8 @@ public final class CineCamera {
         // плавно внутри плана, резкая склейка между планами
         if (pos == null || part != lastPart) { pos = want; look = to; }
         else {
-            pos = pos.add(want.subtract(pos).multiply(0.08));
-            look = look.add(to.subtract(look).multiply(0.12));
+            pos = pos.add(want.subtract(pos).multiply(shot == FxEntity.COPPER && part == 1 ? .35 : .08));
+            look = look.add(to.subtract(look).multiply(shot == FxEntity.COPPER && part == 1 ? .48 : .12));
         }
         lastPart = part;
         return new Vec3d[]{pos, look};

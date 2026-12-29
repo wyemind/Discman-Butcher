@@ -40,6 +40,8 @@ public final class Skills {
         Vec3d foeStart, foeBack, trailEnd;
         ServerWorld world;
         GolemEntity golem;
+        CopperRicochet ricochet;
+        int dischargeAt;
     }
     private static final Map<UUID, Cast> CASTS = new HashMap<>();
     private static final Map<String, Integer> COOLDOWN = new HashMap<>();
@@ -77,6 +79,7 @@ public final class Skills {
         ServerWorld w = p.getWorld();
         Vec3d at = e.getPos().add(0, e.getHeight() / 2, 0);
         int disc = disc(p);
+        if (sawFinish(p, e, disc)) return;
         Skills2.sawEffect(p, disc, at);
         if (disc == COPPER) {
             copperSawEffect(p, e);
@@ -93,6 +96,29 @@ public final class Skills {
                     at.add(p.getRandom().nextGaussian() * 0.4, p.getRandom().nextGaussian() * 0.4,
                             p.getRandom().nextGaussian() * 0.4), 1, 0);
         }
+    }
+
+    public static boolean sawFinish(ServerPlayerEntity player, LivingEntity target, int disc) {
+        if (target.isAlive() || disc < 0) return false;
+        if (disc == COPPER) {
+            copperSawEffect(player, target);
+        } else {
+            float height = Math.max(.45f, target.getHeight());
+            FxEntity finish = fx(player, FxEntity.DISC_FINISH, target.getPos().add(0, height * .42, 0), -1, 26);
+            finish.aim(player.getYaw(), 0, height);
+            finish.style(disc);
+            SoundEvent sound = switch (disc) {
+                case AMETHYST -> SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME;
+                case Skills2.DIAMOND -> SoundEvents.BLOCK_GLASS_BREAK;
+                case GOLD -> SoundEvents.BLOCK_BELL_USE;
+                case Skills2.NETHERITE -> SoundEvents.ITEM_FIRECHARGE_USE;
+                case Skills2.LAPIS -> SoundEvents.ENTITY_PLAYER_SPLASH_HIGH_SPEED;
+                default -> SoundEvents.BLOCK_AZALEA_LEAVES_BREAK;
+            };
+            Vec3d at = finish.getPos();
+            player.getWorld().playSound(null, at.x, at.y, at.z, sound, player.getSoundCategory(), .75f, 1.15f);
+        }
+        return true;
     }
 
     public static void copperSawEffect(ServerPlayerEntity player, LivingEntity target) {
@@ -118,7 +144,7 @@ public final class Skills {
         }
         if (disc < 0 || CASTS.containsKey(p.getUuid())) return;
         if (disc == COPPER && key == 1) { if (ready(p, "dash", 160)) dash(p); }
-        else if (disc == COPPER && key == 2) { if (ready(p, "orb", 500)) start(p, FxEntity.COPPER, null, 80); }
+        else if (disc == COPPER && key == 2) { if (ready(p, "orb", 500)) start(p, FxEntity.COPPER, null, CopperRicochet.DURATION); }
         else if (disc == AMETHYST && key == 1) { if (ready(p, "laser", 200)) start(p, FxEntity.BEAM, null, 0); }
         else if (disc == AMETHYST && key == 2) { if (ready(p, "spectrum", 700 + 300)) start(p, FxEntity.AMETHYST, null, 100); }
         else if (disc == GOLD && key == 2) {
@@ -180,25 +206,28 @@ public final class Skills {
                 if (t >= 8 && t % 4 == 0) ray(p, 24, 0.8, 6);
                 if (t >= 28) end(p);
             }
-            case FxEntity.COPPER -> { // шаровая молния
-                if (t < 80) hold(p, c, c.start);
+            case FxEntity.COPPER -> {
+                if (t <= CopperRicochet.RELEASE) hold(p, c, c.start);
                 if (t % 10 == 1 && t < 46) sound(p, SoundEvents.BLOCK_BEACON_POWER_SELECT, 0.5f + t / 40f);
-                if (t == 52) {
-                    Vec3d look = Vec3d.fromPolar(c.pitch, c.yaw);
-                    FxEntity orb = fx(p, FxEntity.ORB, p.getEyePos().add(look.multiply(2.5)).add(0, -0.5, 0), -1, 60);
-                    orb.velocity = look.multiply(0.55);
-                    c.target = null;
-                    c.start = p.getPos();
-                    CASTS.get(p.getUuid()).fx = orb;
-                    sound(p, SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER, 1.4f);
-                }
-                if (t > 52 && c.fx != null && t % 4 == 0) {
-                    for (LivingEntity e : targets(p, new Box(c.fx.getPos(), c.fx.getPos()).expand(1.8))) {
-                        hit(p, e, 14 * power);
-                        fx(p, FxEntity.BOLT, e.getPos(), -1, 8);
+                if (t == CopperRicochet.RELEASE) {
+                    Vec3d launch = c.start.add(0, 4.2, 0);
+                    c.ricochet = new CopperRicochet(p, launch, c.yaw);
+                    c.prop = c.fx;
+                    c.fx = null;
+                    if (c.ricochet.hasTarget()) {
+                        c.fx = fx(p, FxEntity.ORB, launch, -1, CopperRicochet.DURATION - t);
+                        sound(p, SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER, 1.4f);
+                    } else {
+                        fx(p, FxEntity.COPPER_FINISH, launch, -1, 12).aim(0, 0, 1);
+                        say(p, "Нет видимой цели для разряда");
+                        c.dischargeAt = t;
                     }
                 }
-                if (t >= 112) end(p);
+                if (t > CopperRicochet.RELEASE && c.dischargeAt == 0 && !c.ricochet.tick(p, c.fx, power)) {
+                    c.fx.discard();
+                    c.dischargeAt = t;
+                }
+                if (t >= CopperRicochet.DURATION || (c.dischargeAt > 0 && t >= c.dischargeAt + 11)) end(p);
             }
             case FxEntity.AMETHYST -> { // 7 лучей, потом 10 секунд большой луч
                 if (t <= 100) hold(p, c, c.start);
@@ -314,7 +343,7 @@ public final class Skills {
         if (c == null) return;
         if (c.fx != null) c.fx.discard();
         if (c.prop != null) c.prop.discard();
-        if (c.kind == FxEntity.MAGMA) sendCamera(p, 0, -1, 0);
+        if (c.kind == FxEntity.MAGMA || c.kind == FxEntity.COPPER) sendCamera(p, 0, -1, 0);
         if ((c.kind == FxEntity.GOLD || c.kind == FxEntity.LAPIS_STAGE || c.kind == FxEntity.NETHER_STAGE
                 || c.kind == FxEntity.DIAMOND_STAGE) && p.isAlive() && p.world == c.world) move(p, c.start, c.yaw);
         if (c.target != null && c.foeBack != null && c.target.isAlive() && c.target.world == c.world && c.kind != FxEntity.GOLD)

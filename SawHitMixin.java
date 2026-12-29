@@ -21,7 +21,8 @@ public abstract class SawHitMixin {
         if (hit && target instanceof LivingEntity living && !(target instanceof discman.FxEntity)
                 && (Object) this instanceof ServerPlayerEntity player && player.getMainHandStack().isOf(Discman.ITEM)) {
             SawCombo.hit(player, target);
-            if (Skills.disc(player) == Skills.COPPER) Skills.copperSawEffect(player, living);
+            int disc = Skills.disc(player);
+            if (!Skills.sawFinish(player, living, disc) && disc == Skills.COPPER) Skills.copperSawEffect(player, living);
         }
         return hit;
     }

@@ -34,7 +34,7 @@ public class FirstPersonSawMixin {
         float change = MathHelper.clamp((now - DiscPlayer.changedAt) / 700f, 0, 1);
         float tilt = MathHelper.sin(change * (float) Math.PI); // наклон при смене песни
 
-        SawMotion.trail(m, v, now, equip);
+        SawMotion.trail(m, v, now, equip, Discman.inserted(item));
         m.push();
         m.translate(pose.x() - .08 * tilt, pose.y() - equip * .6, pose.z());
         m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(pose.yaw()));

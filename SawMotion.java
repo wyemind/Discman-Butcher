@@ -2,6 +2,7 @@ package discman.client;
 
 import discman.Discman;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
@@ -9,6 +10,8 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.Vec3f;
+import net.minecraft.util.math.Vector4f;
 
 public final class SawMotion {
     private static long began = -10000;
@@ -103,21 +106,57 @@ public final class SawMotion {
 
     private static float ease(float t) { return t * t * (3 - 2 * t); }
 
-    public static void trail(MatrixStack matrices, VertexConsumerProvider buffers, long now, float equip) {
-        Stroke active = local(now);
+    public static void trail(MatrixStack matrices, VertexConsumerProvider buffers, long now, float equip, int disc) {
+        renderTrail(matrices, buffers, disc, ms -> local(now - ms), stroke -> {
+            Pose pose = firstPerson(stroke);
+            return new SawStrokeFx.Edge(pose.blade(.95, equip), pose.blade(.28, equip));
+        });
+    }
+
+    static void armTrail(MatrixStack matrices, VertexConsumerProvider buffers, LivingEntity player,
+                         ModelPart arm, float delta, int disc) {
+        Stroke active = forEntity(player, delta);
+        long now = Util.getMeasuringTimeMs();
+        boolean own = player == MinecraftClient.getInstance().player;
+        renderTrail(matrices, buffers, disc,
+                ms -> own ? local(now - ms) : new Stroke(active.phase - ms / 300f, active.direction),
+                stroke -> {
+                    MatrixStack pose = new MatrixStack();
+                    pose.translate(arm.pivotX / 16f, arm.pivotY / 16f, arm.pivotZ / 16f);
+                    pose.multiply(Vec3f.POSITIVE_Z.getRadialQuaternion(armRoll(stroke)));
+                    pose.multiply(Vec3f.POSITIVE_Y.getRadialQuaternion(armYaw(stroke)));
+                    pose.multiply(Vec3f.POSITIVE_X.getRadialQuaternion(armPitch(stroke)));
+                    placeInHand(pose);
+                    return new SawStrokeFx.Edge(blade(pose, .95f), blade(pose, .28f));
+                });
+    }
+
+    static void placeInHand(MatrixStack matrices) {
+        matrices.translate(.01, .59, -.035);
+        matrices.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(45));
+        matrices.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(99));
+        matrices.multiply(Vec3f.POSITIVE_Z.getDegreesQuaternion(-12));
+        matrices.scale(1.32f, 1.32f, 1.32f);
+    }
+
+    private static Vec3d blade(MatrixStack pose, float x) {
+        Vector4f position = new Vector4f(x, -.063f, 0, 1);
+        position.transform(pose.peek().getPositionMatrix());
+        return new Vec3d(position.getX(), position.getY(), position.getZ());
+    }
+
+    private static void renderTrail(MatrixStack matrices, VertexConsumerProvider buffers, int disc,
+                                    java.util.function.IntFunction<Stroke> sample,
+                                    java.util.function.Function<Stroke, SawStrokeFx.Edge> edge) {
+        Stroke active = sample.apply(0);
         if (active.phase < .36f || active.phase > .79f) return;
         Paint paint = new Paint(matrices, buffers);
-        int color = RhythmHud.color(3);
         for (int i = 9; i > 0; i--) {
-            Stroke from = local(now - i * 7), to = local(now - (i - 1) * 7);
-            if (from.phase < .33f || from.phase > .69f || to.phase <= from.phase) continue;
-            Pose a = firstPerson(from), b = firstPerson(to);
-            int alpha = (int) (135 * (1 - i / 10f) * Math.min(1, (.80f - active.phase) * 8));
-            Vec3d aTip = a.blade(.95, equip), bTip = b.blade(.95, equip);
-            paint.add(aTip, bTip, b.blade(.28, equip), a.blade(.28, equip), 0xDDEEFF, color, alpha, 0);
-            paint.add(aTip.add(0, .022, 0), bTip.add(0, .022, 0), bTip, aTip, color, 0xFFF0FA, 0, alpha);
+            Stroke from = sample.apply(i * 7), to = sample.apply((i - 1) * 7);
+            if (from.phase < .33f || from.phase > .70f || to.phase <= from.phase) continue;
+            int opacity = (int) (208 * (1 - i / 10f) * Math.min(1, (.80f - active.phase) * 8));
+            SawStrokeFx.segment(paint, disc, edge.apply(from), edge.apply(to), i, opacity);
         }
         paint.flush();
     }
-
 }

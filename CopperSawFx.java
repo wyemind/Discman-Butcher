@@ -9,6 +9,19 @@ final class CopperSawFx {
 
     private CopperSawFx() {}
 
+    static void wake(Paint paint, Vec3d camera, Vec3d end, float age) {
+        double fade = Math.max(0, 1 - age / 10f);
+        if (fade <= 0) return;
+        Vec3d across = end.crossProduct(UP).normalize().multiply(.11);
+        Vec3d previous = Vec3d.ZERO;
+        for (int i = 1; i <= 5; i++) {
+            double f = i / 5.0;
+            Vec3d next = end.multiply(f).add(across.multiply(Math.sin(i * 3.48) * Math.sin(f * Math.PI)));
+            streak(paint, camera, previous, next, .039 * fade, (int) (175 * fade));
+            previous = next;
+        }
+    }
+
     static void render(Paint paint, Vec3d camera, Vec3d forward, float height, float age, int seed, boolean finish) {
         float fade = MathHelper.clamp(1 - age / (finish ? 19f : 9f), 0, 1);
         if (fade <= 0) return;

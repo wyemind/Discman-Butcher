@@ -49,12 +49,9 @@ public class HeldSawFeature extends FeatureRenderer<AbstractClientPlayerEntity, 
             return;
         }
         if (shot == 0) {
+            SawMotion.armTrail(m, v, p, getContextModel().rightArm, tickDelta, Discman.inserted(p.getMainHandStack()));
             getContextModel().rightArm.rotate(m);
-            m.translate(.01, .59, -.035);
-            m.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(45));
-            m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(99));
-            m.multiply(Vec3f.POSITIVE_Z.getDegreesQuaternion(-12));
-            m.scale(1.32f, 1.32f, 1.32f);
+            SawMotion.placeInHand(m);
         } else {
             m.translate(-.22, .62, -.52);
             m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(90));
