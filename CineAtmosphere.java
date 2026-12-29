@@ -20,21 +20,22 @@ public final class CineAtmosphere {
     private CineAtmosphere() {}
 
     private enum Theme {
-        COPPER("copper", 0x7EA4C4, 0.63f, 0.0014f),
-        AMETHYST("amethyst", 0xB18CCE, 0.30f, 0.00055f),
-        GOLD("gold", 0xFFE1AA, 0.64f, 0.00084f),
-        LAPIS("lapis", 0x7E9AB9, 0.76f, 0.0021f),
-        DIAMOND("diamond", 0xB7DCEB, 0.40f, 0.00094f),
-        EMERALD("emerald", 0xB9D2B9, 0.56f, 0.0012f),
-        NETHER("nether", 0xC47560, 0.66f, 0.0018f);
+        COPPER("copper", 0x7EA4C4, 0x456071, 0.63f, 0.0014f),
+        AMETHYST("amethyst", 0xB18CCE, 0x5D4974, 0.30f, 0.00055f),
+        GOLD("gold", 0xFFE1AA, 0xB58070, 0.64f, 0.00084f),
+        LAPIS("lapis", 0x7E9AB9, 0x3E5269, 0.76f, 0.0021f),
+        DIAMOND("diamond", 0xB7DCEB, 0x66849F, 0.40f, 0.00094f),
+        EMERALD("emerald", 0xB9D2B9, 0x678677, 0.56f, 0.0012f),
+        NETHER("nether", 0xC47560, 0x754849, 0.66f, 0.0018f);
 
         final Identifier sky;
-        final int tint;
+        final int tint, haze;
         final float strength, speed;
 
-        Theme(String name, int tint, float strength, float speed) {
+        Theme(String name, int tint, int haze, float strength, float speed) {
             sky = texture(name);
             this.tint = tint;
+            this.haze = haze;
             this.strength = strength;
             this.speed = speed;
         }
@@ -54,6 +55,11 @@ public final class CineAtmosphere {
     }
 
     public static boolean active() { return currentTheme() != null; }
+
+    public static int fogColor() {
+        Theme theme = currentTheme();
+        return theme == null ? -1 : theme.haze;
+    }
 
     public static boolean draw(MatrixStack matrices, float delta, Runnable setupFog) {
         Theme theme = currentTheme();
