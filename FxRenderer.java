@@ -47,6 +47,14 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
                 p.ball(from, w * 1.8, w * 1.8, w * 1.8, 0xFFFFFF, 90, true);
             }
             case FxEntity.COPPER, FxEntity.AMETHYST, FxEntity.GOLD -> stage(e, p, t, delta, here);
+            case FxEntity.EMERALD_STAGE -> {
+                Fx2.render(e, p, t, delta, here);
+                emeraldAccent(p, t);
+            }
+            case FxEntity.NETHER_STAGE -> {
+                Fx2.render(e, p, t, delta, here);
+                netheriteAccent(p, t);
+            }
             default -> Fx2.render(e, p, t, delta, here);
         }
         p.flush();
@@ -57,7 +65,12 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
         int kind = e.kind();
         if (kind == FxEntity.COPPER) p.sky(42, 0x3A4668, 0x080C1C);
         else if (kind == FxEntity.AMETHYST) p.sky(42, 0x5A2A8A, 0x0C0418);
-        else p.sky(42, 0xF2B84A, 0x5A2E06);
+        else {
+            // Distant night-sky dome: radius 42 made a hard, close golden bubble around the player.
+            p.sky(160, 0x11101A, 0x282033);
+            p.stars(154, 76, t, 0xE9D6B0);
+            p.aurora(142, t, 0x493448, 0x9A7045);
+        }
         if (kind == FxEntity.COPPER) {
             p.stars(41, 60, t, 0xBFD8FF);
             p.sparks(Vec3d.ZERO, 4, 5, 80, t, 0x7FD0FF);
@@ -67,12 +80,15 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
             p.aurora(36, t, 0xA040FF, 0x40D0FF);
             p.sparks(Vec3d.ZERO, 5, 6, 90, t, 0xD8A8FF);
         } else {
-            p.rays(new Vec3d(0, 30, 0), 18, 34, 1.8, 0xFFD860, t);
-            p.sparks(Vec3d.ZERO, 6, 9, 110, t, 0xFFE870);
+            // Gold: a subdued champagne halo and sparse warm sparks leave the throne readable.
+            p.halo(new Vec3d(0, 7, 0), 10.0, 0xB77E48, 22);
+            p.sparks(Vec3d.ZERO, 5.2, 8.0, 64, t, 0xE9BF76);
+            p.stars(39, 38, t, 0xF4DFC0);
         }
         Random r = new Random(e.getId());
-        for (int i = 0; i < 26; i++) {
-            double a = r.nextDouble() * Math.PI * 2, far = 26 + r.nextDouble() * 9, high = 3 + r.nextDouble() * 16;
+        for (int i = 0; i < 18; i++) {
+            double a = i * Math.PI * 2 / 18.0 + r.nextDouble() * 0.08;
+            double far = 22 + r.nextDouble() * 5, high = 4 + r.nextDouble() * 11;
             Vec3d at = new Vec3d(Math.cos(a) * far, high, Math.sin(a) * far);
             if (kind == FxEntity.COPPER) {
                 for (int k = 0; k < 4; k++) p.ball(at.add((k - 1.5) * 2.2, 8 + (k % 2), 0), 2.6, 1.3, 2.0, 0x39425E, 235, false);
@@ -138,25 +154,44 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
                 double top = rise - i, bottom = Math.max(-1, top - 1);
                 if (top <= -0.2) break;
                 double w = 1.1 + i * 0.22; // ширина яруса
-                p.tube(new Vec3d(0, bottom, 0), new Vec3d(0, top - 0.14, 0), w, w * 0.94, 8, i % 2 == 0 ? 0xE8B020 : 0xC8900C, 255, false);
-                p.tube(new Vec3d(0, top - 0.14, 0), new Vec3d(0, top, 0), w * 1.08, w * 1.08, 8, 0xFFE060, 255, false);
+                // Three material layers keep the royal dais readable: dark bronze, satin gold, pale bevel.
+                p.tube(new Vec3d(0, bottom, 0), new Vec3d(0, top - 0.14, 0),
+                        w, w * 0.94, 8, i % 2 == 0 ? 0x513348 : 0x69402D, 255, false);
+                p.tube(new Vec3d(0, bottom + 0.10, 0), new Vec3d(0, top - 0.20, 0),
+                        w * 0.91, w * 0.84, 8, i % 2 == 0 ? 0xB67A3D : 0xD0A251, 255, false);
+                p.tube(new Vec3d(0, top - 0.14, 0), new Vec3d(0, top, 0),
+                        w * 1.08, w * 1.08, 8, 0xF1D69A, 255, false);
                 for (int k = 0; k < 8; k++) {
                     double a = (k + 0.5) * Math.PI / 4;
-                    p.ball(new Vec3d(Math.cos(a) * w * 0.9, bottom + 0.45, Math.sin(a) * w * 0.9), 0.1, 0.16, 0.1,
-                            k % 2 == 0 ? 0xE0204A : 0x30B0FF, 255, true);
+                    int gem = k % 3 == 0 ? 0xE26B91 : k % 3 == 1 ? 0x65D4C1 : 0xD9E7F2;
+                    p.ball(new Vec3d(Math.cos(a) * w * 0.9, bottom + 0.45, Math.sin(a) * w * 0.9),
+                            0.10, 0.16, 0.10, gem, 255, true);
                 }
             }
             if (t > 40) {
                 Vec3d fwd = Vec3d.fromPolar(0, hero == null ? 0 : hero.getYaw()), side = new Vec3d(-fwd.z, 0, fwd.x);
                 Vec3d back = fwd.multiply(-0.55);
-                p.tube(back.add(0, rise, 0), back.add(0, rise + 2.4, 0), 0.55, 0.45, 6, 0xF0BC28, 255, false);
-                p.ball(back.add(0, rise + 1.5, 0).add(fwd.multiply(0.3)), 0.32, 0.6, 0.32, 0xA01030, 255, false);
-                p.ball(back.add(0, rise + 2.75, 0), 0.22, 0.22, 0.22, 0xFF3060, 255, true);
+                // Layered throne back: antique bronze frame, burgundy velvet and a pale-gold inlay.
+                p.tube(back.add(0, rise, 0), back.add(0, rise + 2.55, 0), 0.66, 0.62, 8, 0x5A3540, 255, false);
+                p.tube(back.add(0, rise + 0.18, 0), back.add(0, rise + 2.34, 0), 0.48, 0.46, 8, 0xA66D46, 255, false);
+                p.tube(back.add(0, rise + 0.42, 0).add(fwd.multiply(0.20)),
+                        back.add(0, rise + 2.18, 0).add(fwd.multiply(0.20)), 0.36, 0.38, 8, 0x762B4D, 255, false);
+                p.ball(back.add(0, rise + 1.22, 0).add(fwd.multiply(0.44)),
+                        0.36, 0.72, 0.16, 0xA33C61, 255, false);
+                p.ball(back.add(0, rise + 0.35, 0).add(fwd.multiply(0.40)),
+                        0.68, 0.18, 0.48, 0x5A2946, 255, false);
+                p.tube(back.add(0, rise + 2.42, 0), back.add(0, rise + 2.62, 0), 0.60, 0.48, 8, 0xE6C98F, 255, false);
+                p.ball(back.add(0, rise + 2.77, 0), 0.18, 0.22, 0.18, 0xD9F0E7, 255, true);
                 for (int s : new int[]{-1, 1}) {
                     Vec3d arm = side.multiply(s * 0.62);
-                    p.tube(arm.add(0, rise, 0), arm.add(0, rise + 0.65, 0), 0.13, 0.13, 8, 0xB8860B, 255, false);
-                    p.tube(back.add(arm).add(0, rise + 0.7, 0), arm.add(fwd.multiply(0.5)).add(0, rise + 0.7, 0), 0.12, 0.12, 8, 0xFFD23C, 255, false);
-                    p.crystal(back.add(arm).add(0, rise + 2.0, 0), back.add(arm.multiply(1.5)).add(0, rise + 3.2, 0), 0.14, 0xFFE060, 255);
+                    p.tube(arm.add(0, rise, 0), arm.add(0, rise + 0.68, 0), 0.16, 0.15, 8, 0x644050, 255, false);
+                    p.tube(back.add(arm).add(0, rise + 0.70, 0),
+                            arm.add(fwd.multiply(0.5)).add(0, rise + 0.70, 0), 0.16, 0.13, 8, 0xD7B56F, 255, false);
+                    p.tube(back.add(arm).add(0, rise + 0.82, 0),
+                            arm.add(fwd.multiply(0.5)).add(0, rise + 0.82, 0), 0.055, 0.045, 8, 0xF6E2B8, 255, false);
+                    int gem = s < 0 ? 0x64D8C8 : 0xE66B91;
+                    p.crystal(back.add(arm).add(0, rise + 1.85, 0),
+                            back.add(arm.multiply(1.25)).add(0, rise + 2.65, 0), 0.12, gem, 235);
                 }
             }
             Entity foe = e.world.getEntityById(e.targetId());
@@ -186,6 +221,41 @@ public class FxRenderer extends EntityRenderer<FxEntity> {
                 p.ring(f.add(0, 0.3, 0), d, 0.3, 0, 0, 0xFFE14D, 235);
                 p.ring(f.add(0, 0.8, 0), d * 0.7, 0.15, 0, 0, 0xFFFFFF, 180);
             }
+        }
+    }
+
+    /** Layered emerald glass, pale jade highlights and a living green pulse. */
+    private void emeraldAccent(Paint p, float t) {
+        p.ring(new Vec3d(0, 0.10, 0), 4.2, 0.075, 0, t * 0.018, 0x6DDBA2, 185);
+        p.ring(new Vec3d(0, 0.14, 0), 3.35, 0.035, 0, -t * 0.026, 0xD4FFE6, 165);
+        p.ring(new Vec3d(0, 0.18, 0), 2.35, 0.045, 0.08, t * 0.032, 0x2BBF78, 195);
+        p.halo(new Vec3d(0, 1.5, 0), 2.0 + 0.12 * Math.sin(t * 0.08), 0x3CE39B, 25);
+        for (int i = 0; i < 8; i++) {
+            double a = i * Math.PI / 4.0 + t * 0.012;
+            Vec3d base = new Vec3d(Math.cos(a) * 3.0, 0.12, Math.sin(a) * 3.0);
+            Vec3d tip = base.add(Math.cos(a) * 0.42, 1.2 + (i % 3) * 0.32, Math.sin(a) * 0.42);
+            p.tube(base, base.add(0, 0.72, 0), 0.15, 0.11, 8, 0x315A45, 235, false);
+            p.crystal(base.add(0, 0.58, 0), tip, 0.22, i % 2 == 0 ? 0x42D98C : 0xA8F5C9, 235);
+            p.tube(base.add(0, 0.18, 0), base.add(Math.cos(a + 0.35) * 0.55, 0.78, Math.sin(a + 0.35) * 0.55),
+                    0.035, 0.012, 5, 0xD5F9A8, 205, true);
+        }
+    }
+
+    /** Obsidian, iron and restrained magma seams give netherite its own layered silhouette. */
+    private void netheriteAccent(Paint p, float t) {
+        p.ring(new Vec3d(0, 0.10, 0), 4.0, 0.10, 0, -t * 0.016, 0x30293C, 220);
+        p.ring(new Vec3d(0, 0.13, 0), 3.45, 0.045, 0, t * 0.024, 0xB34C46, 190);
+        p.ring(new Vec3d(0, 0.17, 0), 2.55, 0.035, 0.12, -t * 0.034, 0xE08A58, 165);
+        p.halo(new Vec3d(0, 1.1, 0), 1.7 + 0.10 * Math.sin(t * 0.09), 0x8E3345, 20);
+        for (int i = 0; i < 8; i++) {
+            double a = i * Math.PI / 4.0 - t * 0.009;
+            double radius = 2.75 + 0.18 * Math.sin(t * 0.05 + i);
+            Vec3d base = new Vec3d(Math.cos(a) * radius, 0.12, Math.sin(a) * radius);
+            Vec3d tip = base.add(Math.cos(a) * 0.35, 1.4 + (i % 3) * 0.28, Math.sin(a) * 0.35);
+            p.tube(base, base.add(0, 0.92, 0), 0.19, 0.14, 8, 0x25232D, 245, false);
+            p.tube(base.add(0, 0.16, 0), base.add(0, 0.95, 0), 0.12, 0.09, 8, 0x777783, 245, false);
+            p.crystal(base.add(0, 0.8, 0), tip, 0.18, i % 2 == 0 ? 0xA64A51 : 0xB5A4B5, 225);
+            p.tube(base.add(0, 0.22, 0), base.add(0, 0.78, 0), 0.035, 0.02, 5, 0xF09A62, 215, true);
         }
     }
 

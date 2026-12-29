@@ -38,7 +38,7 @@ public final class DiscmanRenderer implements BuiltinItemRendererRegistry.Dynami
         float time = (Util.getMeasuringTimeMs() % 1000000L) / 1000f;
         boolean cutting = MinecraftClient.getInstance().options.attackKey.isPressed();
         float pulse = DiscPlayer.pulse;
-        int neon = cutting ? hsv(time * 1.7f, 0.95f, 1f) : playing ? hsv(DiscPlayer.hue, 0.95f, 0.65f + 0.35f * pulse) : CRIMSON;
+        int neon = cutting ? hsv(time * 1.7f, 0.95f, 1f) : playing ? hsv(DiscPlayer.hue, 0.95f, 0.65f + 0.35f * pulse) : hsv(time * 0.12f, 0.88f, 0.82f);
 
         m.push();
         m.translate(0.5, 0.5, 0.5);
@@ -105,14 +105,14 @@ public final class DiscmanRenderer implements BuiltinItemRendererRegistry.Dynami
             box(0.29f + i * 0.068f, 0.034f, 0, 0.012f, 0.012f, 0.064f, STEEL, false);
             box(0.32f + i * 0.068f, -0.036f, 0, 0.040f, 0.008f, 0.060f, STEEL, false);
         }
-        float links = (Util.getMeasuringTimeMs() % 100000L) / 1000f * (cutting ? 0.9f : playing ? 0.3f : 0.08f) % 0.04f;
+        float links = (Util.getMeasuringTimeMs() % 100000L) / 1000f * (cutting ? 0.55f + pulse * 0.8f : playing ? 0.3f : 0.08f) % 0.04f;
         for (int i = 0; i < 16; i++) box(0.25f + i * 0.04f + links, -0.062f, 0, 0.026f, 0.020f, 0.058f, PLATE, false);
         // радужная трубка по хребту
         for (int i = 0; i < 20; i++)
             box(0.265f + i * 0.029f, 0.078f, 0, 0.030f, 0.034f, 0.034f, hsv(i / 24f - time * 0.35f, 0.9f, 1f), true);
         for (float x : new float[]{0.255f, 0.44f, 0.66f, 0.855f}) box(x, 0.07f, 0, 0.025f, 0.058f, 0.05f, STEEL, false);
         // зубья: бегут по нижней кромке и огибают нос
-        float speed = cutting ? 0.9f : playing ? 0.25f + pulse * 0.3f : 0.08f;
+        float speed = cutting ? 0.45f + pulse * 1.15f : playing ? 0.25f + pulse * 0.45f : 0.08f;
         float offset = (time * speed) % 0.052f;
         for (int i = 0; i < 12; i++) tooth(0.25f + i * 0.052f + offset, -0.078f, 0, neon);
         for (int i = 0; i < 3; i++) tooth(0.90f, -0.055f + i * 0.045f + offset * 0.5f, 90, neon);

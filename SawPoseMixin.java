@@ -1,6 +1,7 @@
 package discman.mixin;
 
 import discman.Discman;
+import discman.client.SawSwing;
 import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.entity.LivingEntity;
@@ -13,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(BipedEntityModel.class)
 public class SawPoseMixin {
+    @Shadow @Final public ModelPart body;
     @Shadow @Final public ModelPart rightArm;
     @Shadow @Final public ModelPart leftArm;
 
@@ -28,34 +30,63 @@ public class SawPoseMixin {
             rightArm.roll = leftArm.roll = 0;
             return;
         }
-        if (shot == discman.FxEntity.GOLD && discman.client.CineCamera.time() > 55) { // сидит на троне
-            BipedEntityModel<?> body = (BipedEntityModel<?>) (Object) this;
-            body.rightLeg.pitch = body.leftLeg.pitch = -1.45f;
-            body.rightLeg.yaw = 0.2f;
-            body.leftLeg.yaw = -0.2f;
+        if (shot == discman.FxEntity.GOLD && discman.client.CineCamera.time() > 55) {
+            BipedEntityModel<?> model = (BipedEntityModel<?>) (Object) this;
+            model.rightLeg.pitch = model.leftLeg.pitch = -1.45f;
+            model.rightLeg.yaw = 0.2f;
+            model.leftLeg.yaw = -0.2f;
         }
-        if (shot == discman.FxEntity.DIAMOND_STAGE) { // сидит на стуле, встаёт, снова садится
+        if (shot == discman.FxEntity.DIAMOND_STAGE) {
             int time = discman.client.CineCamera.time();
             if (time < 82 || time > 195) {
-                BipedEntityModel<?> body = (BipedEntityModel<?>) (Object) this;
-                body.rightLeg.pitch = body.leftLeg.pitch = -1.45f;
-                body.rightLeg.yaw = 0.2f;
-                body.leftLeg.yaw = -0.2f;
+                BipedEntityModel<?> model = (BipedEntityModel<?>) (Object) this;
+                model.rightLeg.pitch = model.leftLeg.pitch = -1.45f;
+                model.rightLeg.yaw = 0.2f;
+                model.leftLeg.yaw = -0.2f;
                 rightArm.pitch = leftArm.pitch = -0.4f;
                 return;
             }
         }
-        rightArm.pitch = -0.55f;
-        rightArm.yaw = -0.1f;
-        leftArm.pitch = -0.95f;
-        leftArm.yaw = 0.65f;
-        rightArm.roll = leftArm.roll = 0;
-        if (e.handSwingProgress > 0) { // выпад пилой и рывок из стороны в сторону
-            float s = (float) Math.sin(e.handSwingProgress * Math.PI);
-            rightArm.pitch -= s * 0.8f;
-            leftArm.pitch -= s * 0.6f;
-            rightArm.yaw -= s * 0.25f;
-            leftArm.yaw -= s * 0.25f;
+
+        rightArm.pitch = -0.45f;
+        rightArm.yaw = -0.10f;
+        rightArm.roll = 0.02f;
+        leftArm.pitch = -0.80f;
+        leftArm.yaw = 0.50f;
+        leftArm.roll = -0.02f;
+        body.yaw = 0.0f;
+        body.roll = 0.0f;
+
+        if (e.handSwingProgress > 0.0f) {
+            float swing = (float) Math.sin(e.handSwingProgress * Math.PI);
+            switch (SawSwing.style()) {
+                case 0 -> { // right-to-left cross-body slash
+                    rightArm.pitch -= 1.45f * swing;
+                    rightArm.yaw -= 0.78f * swing;
+                    rightArm.roll += 0.82f * swing;
+                    leftArm.pitch -= 0.55f * swing;
+                    leftArm.yaw += 0.18f * swing;
+                    body.yaw += 0.18f * swing;
+                    body.roll -= 0.08f * swing;
+                }
+                case 1 -> { // overhead chop with both shoulders engaged
+                    rightArm.pitch -= 2.10f * swing;
+                    rightArm.yaw -= 0.08f * swing;
+                    rightArm.roll -= 0.18f * swing;
+                    leftArm.pitch -= 1.55f * swing;
+                    leftArm.yaw += 0.16f * swing;
+                    body.pitch = -0.12f * swing;
+                }
+                default -> { // left-to-right cross-body slash
+                    rightArm.pitch -= 1.45f * swing;
+                    rightArm.yaw += 0.78f * swing;
+                    rightArm.roll -= 0.82f * swing;
+                    leftArm.pitch -= 0.55f * swing;
+                    leftArm.yaw -= 0.18f * swing;
+                    body.yaw -= 0.18f * swing;
+                    body.roll += 0.08f * swing;
+                }
+            }
         }
     }
 }

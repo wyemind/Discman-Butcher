@@ -29,6 +29,7 @@ import net.minecraft.util.math.Vec3f;
 public final class Skills {
     public static final Identifier KEY = new Identifier("discman", "skill");
     public static final Identifier CINE = new Identifier("discman", "cine");
+    public static final Identifier PHASE = new Identifier("discman", "phase");
     public static final int COPPER = 2, AMETHYST = 0, GOLD = 3; // номера в Discman.DISCS
 
     static class Cast {
@@ -131,6 +132,11 @@ public final class Skills {
         c.pitch = p.getPitch();
         if (target != null) c.foeStart = c.foeBack = target.getPos();
         CASTS.put(p.getUuid(), c);
+        if (kind == FxEntity.MAGMA) {
+            PacketByteBuf phase = PacketByteBufs.create();
+            phase.writeBoolean(true);
+            ServerPlayNetworking.send(p, PHASE, phase);
+        }
         if (cine == 0) return;
         // ульта: неуязвимость, декорации и кинокамера
         p.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, cine + 30, 4, false, false));
@@ -282,6 +288,11 @@ public final class Skills {
         Cast c = CASTS.remove(p.getUuid());
         if (c == null) return;
         if (c.fx != null) c.fx.discard();
+        if (c.kind == FxEntity.MAGMA && p.networkHandler != null) {
+            PacketByteBuf phase = PacketByteBufs.create();
+            phase.writeBoolean(false);
+            ServerPlayNetworking.send(p, PHASE, phase);
+        }
         if ((c.kind == FxEntity.GOLD || c.kind == FxEntity.LAPIS_STAGE) && p.isAlive()) move(p, c.start, p.getYaw());
         if (c.target != null && c.foeBack != null && c.target.isAlive() && c.kind != FxEntity.GOLD)
             c.target.requestTeleport(c.foeBack.x, c.foeBack.y, c.foeBack.z);

@@ -33,6 +33,7 @@ public final class DiscPlayer {
 
     // то, что читает рендер пилы
     public static volatile float hue = 0.96f, pulse = 0;
+    public static volatile int beatSerial = 0;
     public static volatile long changedAt = 0;
 
     private record Beat(long frame, float hue) {}
@@ -92,7 +93,7 @@ public final class DiscPlayer {
                     for (double h : history) average += h;
                     average /= history.length;
                     history[count++ % history.length] = energy;
-                    if (energy > average * 1.3 && energy > 0.04 && written - lastBeat > rate / 5) {
+                    if (energy > average * 1.18 && energy > 0.025 && written - lastBeat > rate / 6) {
                         float brightness = Math.min(1f, crossings / (float) Math.max(1, frames) * 8);
                         shift = (shift + 0.07f) % 0.2f;
                         beats.add(new Beat(written, (base + brightness * 0.2f + shift) % 1f));
@@ -287,6 +288,7 @@ public final class DiscPlayer {
             while (!p.beats.isEmpty() && p.beats.peek().frame() <= now) {
                 hue = p.beats.poll().hue();
                 pulse = 1;
+                beatSerial++;
             }
         }
         if (p.finished) nextTrack();
