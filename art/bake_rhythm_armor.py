@@ -144,11 +144,23 @@ for index, side in enumerate((1, -1)):
 part(body, "Utility belt", "carbon", (-4.52, 11.91, -2.71), (9.04, 1.78, 5.88))
 part(body, "Belt buckle", "steel", (-.74, 11.90, -3.13), (1.48, 1.58, .54))
 lamp(body, "belt_buckle", 3, (-.36, 12.44, -3.26), (.72, .36, .18))
-for slot, x in enumerate((-3.42, -1.86, 1.86, 3.42)):
-    part(body, "Belt cartridge", "gunmetal", (x - .65, 11.79, -3.21), (1.30, 1.68, .95))
-    part(body, "Cartridge clip", "brass", (x - .49, 13.23, -3.31), (.98, .36, .54))
-    reserve = bone(f"reserve_{slot}", (0, 0, 0), body)
-    part(reserve, "Cartridge indicator", "light", (x - .34, 12.34, -3.26), (.68, .23, .12))
+for slot, (side, z) in enumerate(((1, -1.30), (1, 1.36), (-1, -1.30), (-1, 1.36))):
+    x = side * 4.65
+    part(body, "Side magazine", "carbon", (x - .47, 11.03, z - 1.22), (.94, 2.71, 2.44))
+    part(body, "Cartridge latch", "brass", (x - .56, 13.18, z - .98), (1.12, .48, 1.96))
+    part(body, "Cartridge guard", "gunmetal", (x - .55, 11.01, z - 1.10), (1.10, .45, 2.20))
+    bone(f"beltDisc{slot}", (side * 5.18, 12.10, z), body)
+
+# Carved visor frame, ventilated collar and layered shoulder plates.
+for side in (-1, 1):
+    x = side * 2.26
+    part(head, "Armored visor brow", "steel", (x - 1.74, 30.95, -5.20), (3.48, .53, .58), side * -11)
+    part(head, "Visor cheek ledge", "steel", (x - 1.64, 25.57, -5.10), (3.28, .47, .51), side * 9)
+    part(head, "Rear shell bevel", "slate", (x - 1.83, 24.14, 4.13), (3.66, 3.08, .63), side * -7)
+    part(head, "Rear radiator", "copper", (x - .61, 25.3, 4.72), (1.22, 1.26, .24))
+    part(body, "Collar ribs", "brass", (side * 1.32 - .38, 22.55, -3.58), (.76, .64, .79))
+    for j in range(3):
+        part(body, "Chest cooling fin", "steel", (x - 1.09, 17.90 - .61 * j, -3.20), (2.18 - j * .24, .24, .48), side * 8)
 
 for side, name in ((-1, "Right"), (1, "Left")):
     x = side * 6.04
@@ -156,6 +168,8 @@ for side, name in ((-1, "Right"), (1, "Left")):
     part(arm, "Arm sleeve", "carbon", (x - 2.15, 11.78, -2.18), (4.3, 12.04, 4.35))
     part(arm, "Shoulder hub", "gunmetal", (x - 2.6, 19.34, -2.52), (5.20, 4.68, 5.06))
     part(arm, "Shoulder bevel", "steel", (x - 2.46, 22.0, -2.75), (4.92, 1.65, 5.43), side * 8)
+    part(arm, "Outer shoulder bevel", "steel", (x + side * 1.65 - .91, 20.25, -2.37), (1.82, 2.45, 4.75), side * -24)
+    part(arm, "Shoulder edge channel", "copper", (x + side * 1.71 - .33, 22.18, -2.80), (.66, .38, 5.40), side * -20)
     part(arm, "Shoulder face", "slate", (x - 1.74, 20.29, -2.75), (3.48, 1.66, .64), side * 10)
     lamp(arm, f"arm_{name}", 1, (x - 1.39, 21.05, -2.88), (2.78, .35, .28))
     part(arm, "Servo cable", "copper", (side * 8.16 - .31, 17.1, -1.33), (.62, 4.46, .71), side * -9)

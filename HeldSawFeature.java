@@ -22,18 +22,7 @@ public class HeldSawFeature extends FeatureRenderer<AbstractClientPlayerEntity, 
     public void render(MatrixStack m, VertexConsumerProvider v, int light, AbstractClientPlayerEntity p, float limbAngle,
                        float limbDistance, float tickDelta, float progress, float headYaw, float headPitch) {
         if (p.isInvisible()) return;
-        // ледяная корочка под ногами на воде (только картинка, без хитбокса)
-        if (discman.DiscArmor.hasPassive(p, discman.Skills2.DIAMOND) && p.world.getFluidState(
-                new net.minecraft.util.math.BlockPos(p.getX(), p.getY() - 0.1, p.getZ()))
-                .isIn(net.minecraft.tag.FluidTags.WATER)) {
-            Paint ice = new Paint(m, v);
-            ice.box(0, 1.52, 0, 1.3, 0.05, 1.3, 0xBFEFFF);
-            ice.box(0.55, 1.52, 0.35, 0.6, 0.04, 0.5, 0x8FD8FF);
-            ice.box(-0.5, 1.52, -0.45, 0.5, 0.04, 0.6, 0xE8FAFF);
-        }
         if (!p.getMainHandStack().isOf(Discman.ITEM)) return;
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (p != client.player || !client.options.getPerspective().isFirstPerson()) ComboAura.render(m, v, p);
         m.push();
         getContextModel().body.rotate(m);
         int shot = CineCamera.shotOf(p);

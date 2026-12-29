@@ -27,6 +27,7 @@ public class FirstPersonSawMixin {
     private void discman$saw(AbstractClientPlayerEntity p, float tickDelta, float pitch, Hand hand, float swing,
                              ItemStack item, float equip, MatrixStack m, VertexConsumerProvider v, int light,
                              CallbackInfo ci) {
+        if (hand == Hand.MAIN_HAND) discman.client.PassiveArmorFeature.firstPerson(p, m, v, p.age + tickDelta);
         if (hand != Hand.MAIN_HAND || !item.isOf(Discman.ITEM)) return;
         ci.cancel();
         long now = Util.getMeasuringTimeMs();

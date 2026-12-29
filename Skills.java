@@ -56,6 +56,7 @@ public final class Skills {
                 Cast c = CASTS.get(p.getUuid());
                 if (c != null) tick(p, c);
                 DiscPassives.tick(p);
+                PassiveArmor.tick(p);
             }
         });
         // золото: пассивная добыча
@@ -142,8 +143,7 @@ public final class Skills {
         int disc = disc(p);
         if (p.getVehicle() instanceof GolemEntity golem) { golem.command(key); return; }
         if (key == 6 && DiscArmor.hasPassive(p, Skills2.NETHERITE)) {
-            particles(p.getWorld(), ParticleTypes.FLAME, p.getPos(), 40, 0.4);
-            sound(p, SoundEvents.ITEM_FIRECHARGE_USE, 1.4f);
+            PassiveArmor.jump(p);
             return;
         }
         if (disc < 0 || CASTS.containsKey(p.getUuid())) return;
@@ -370,7 +370,7 @@ public final class Skills {
     }
     static void hit(ServerPlayerEntity p, LivingEntity e, float damage) {
         e.timeUntilRegen = 0;
-        e.damage(DamageSource.player(p), damage);
+        PassiveArmor.strike(p, e, DamageSource.player(p), damage);
     }
     static void say(ServerPlayerEntity p, String text) { p.sendMessage(new LiteralText(text), true); }
     static void sound(ServerPlayerEntity p, SoundEvent s, float pitch) {

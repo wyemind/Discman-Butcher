@@ -1,6 +1,9 @@
 package discman.mixin;
 
 import discman.DiscPassives;
+import discman.PassiveArmor;
+import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
@@ -12,6 +15,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntity.class)
 public abstract class DiscPassivesMixin {
+    @Inject(method = "applyEnchantmentsToDamage", at = @At("RETURN"), cancellable = true)
+    private void discman$shield(DamageSource source, float amount, CallbackInfoReturnable<Float> result) {
+        if ((Object) this instanceof ServerPlayerEntity player)
+            result.setReturnValue(PassiveArmor.absorb(player, source, result.getReturnValue()));
+    }
+
     // These sources read equipped discs directly so removing them never clears a real potion.
     @Inject(method = "hasStatusEffect", at = @At("RETURN"), cancellable = true)
     private void discman$poweredEffect(StatusEffect effect, CallbackInfoReturnable<Boolean> result) {

@@ -14,9 +14,9 @@ A = R + "assets/discman/"
 put(R + "fabric.mod.json", open("fabric.mod.json", "rb").read())
 put(R + "discman.mixins.json", json.dumps({"required": True, "package": "discman.mixin", "compatibilityLevel": "JAVA_17",
     "client": ["SawPoseMixin", "FirstPersonSawMixin", "RhythmHotbarMixin", "RhythmInventoryMixin", "CineCameraMixin",
-               "CineFovMixin", "CineSkyMixin", "CineFogMixin", "HideMixin", "StatueRenderMixin"],
+               "CineFovMixin", "CineSkyMixin", "CineFogMixin", "HideMixin", "StatueRenderMixin", "PassiveArmorFireMixin", "PassiveArmorOverlayMixin"],
     "mixins": ["PowderSnowMixin", "MagmaCollisionMixin", "SawHitMixin", "GoldStatueMixin",
-               "StatueMovementMixin", "StatueAiMixin", "DiscPassivesMixin"], "injectors": {"defaultRequire": 1}}))
+               "StatueMovementMixin", "StatueAiMixin", "DiscPassivesMixin", "PassiveArmorMixin", "VillagerTradeMixin"], "injectors": {"defaultRequire": 1}}))
 NAMES = {"amethyst": "Аметистовый", "diamond": "Алмазный", "copper": "Медный", "gold": "Золотой",
          "netherite": "Незеритовый", "lapis": "Лазуритовый", "emerald": "Изумрудный"}
 lang = {"item.discman.discman_butcher": "Discman Butcher", "key.discman.track": "Discman: следующая песня",
@@ -39,9 +39,9 @@ armor_text = {
     "message.discman.casting": ("Дождись конца способности", "Wait for the ability to finish"),
     "message.discman.empty_receivers": ("Вставь диск в приёмник через Shift + R", "Use Sneak + R to load a drive"),
     "message.discman.swapped": ("Диск в резаке: %s", "Saw disc: %s"),
-    "passive.discman.amethyst": ("−25% урона от снарядов", "25% less damage from projectiles"),
+    "passive.discman.amethyst": ("Каждые 4 попадания дают сердце щита на 12 с, максимум 5", "Every 4 hits grant one shield heart for 12s, up to 5"),
     "passive.discman.diamond": ("Ходьба по воде, скорость на льду и защита от замерзания", "Walk on water, move faster on ice and resist freezing"),
-    "passive.discman.copper": ("×2 урон в дождь", "Double damage in rain"),
+    "passive.discman.copper": ("Грозовой отклик: +20% по той же цели в следующий бит", "Thunder Return: +20% against the same target on the next beat"),
     "passive.discman.gold": ("Шанс добыть золото за убийство моба", "Chance to earn gold from mob kills"),
     "passive.discman.netherite": ("Огнестойкость, ходьба по лаве и двойной прыжок", "Fire resistance, lava walking and a double jump"),
     "passive.discman.lapis": ("Под водой: ×2 урон, дыхание, зрение и быстрое плавание", "Underwater: double damage, breathing, vision and faster swimming"),
@@ -133,13 +133,14 @@ def mc(n):
 recipe("discman_butcher", [" QI", "NBI", "SI "], {"Q": mc("quartz"), "I": mc("iron_ingot"),
     "N": mc("note_block"), "B": mc("blaze_rod"), "S": mc("stick")})
 for piece, pattern in {
-    "helmet": ["NQN", "C C"],
-    "chestplate": ["N N", "CQC", "NRN"],
-    "leggings": ["NRN", "C C", "N N"],
-    "boots": ["C C", "N N"],
+    "helmet": ["III", "QGQ", "GIG"],
+    "chestplate": ["I I", "INI", "RIR"],
+    "leggings": ["CIC", "R R", "I I"],
+    "boots": ["R R", "I I"],
 }.items():
     name = "rhythm_" + piece
-    ingredients = {"N": mc("netherite_ingot"), "C": mc("copper_ingot"), "Q": mc("quartz"), "R": mc("redstone")}
+    ingredients = {"I": mc("iron_ingot"), "C": mc("chain"), "Q": mc("quartz"),
+                   "G": mc("glowstone_dust"), "R": mc("redstone"), "N": mc("note_block")}
     recipe(name, pattern, {key: value for key, value in ingredients.items() if any(key in row for row in pattern)})
     with open(f"art/armor_icons/{name}.png", "rb") as icon:
         put(f"{A}textures/item/{name}.png", icon.read())
@@ -201,9 +202,3 @@ for source in sorted(glob.glob("art/atmosphere/*.png")):
         destination = A + "textures/atmosphere/" + os.path.basename(source)
         put(destination, resource.read())
         put(destination + ".mcmeta", json.dumps({"texture": {"blur": True, "clamp": False}}))
-
-for source in sorted(glob.glob("art/hud/*.png")):
-    with open(source, "rb") as resource:
-        destination = A + "textures/hud/" + os.path.basename(source)
-        put(destination, resource.read())
-        put(destination + ".mcmeta", json.dumps({"texture": {"blur": True, "clamp": True}}))

@@ -2,7 +2,7 @@ package discman.mixin;
 
 import discman.Discman;
 import discman.GoldStatue;
-import discman.SawCombo;
+import discman.PassiveArmor;
 import discman.Skills;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
@@ -30,20 +30,19 @@ public abstract class SawHitMixin {
 
     @Redirect(method = "attack", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/entity/LivingEntity;damage(Lnet/minecraft/entity/damage/DamageSource;F)Z"))
-    private boolean discman$scoreSweep(LivingEntity target, DamageSource source, float amount) {
-        return discman$scoreHit(target, source, amount);
+    private boolean discman$discSweep(LivingEntity target, DamageSource source, float amount) {
+        return discman$discHit(target, source, amount);
     }
 
     @Redirect(method = "attack", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/entity/Entity;damage(Lnet/minecraft/entity/damage/DamageSource;F)Z"))
-    private boolean discman$scoreHit(Entity target, DamageSource source, float amount) {
-        boolean hit = target.damage(source, amount);
-        if (hit && target instanceof LivingEntity living && !(target instanceof discman.FxEntity)
-                && (Object) this instanceof ServerPlayerEntity player && player.getMainHandStack().isOf(Discman.ITEM)) {
-            SawCombo.hit(player, target);
-            int disc = Skills.disc(player);
-            if (!Skills.sawFinish(player, living, disc) && disc == Skills.COPPER) Skills.copperSawEffect(player, living);
-        }
+    private boolean discman$discHit(Entity target, DamageSource source, float amount) {
+        if (!(target instanceof LivingEntity living) || target instanceof discman.FxEntity
+                || !((Object) this instanceof ServerPlayerEntity player) || !player.getMainHandStack().isOf(Discman.ITEM))
+            return target.damage(source, amount);
+        boolean hit = PassiveArmor.strike(player, living, source, amount);
+        int disc = Skills.disc(player);
+        if (hit && !Skills.sawFinish(player, living, disc) && disc == Skills.COPPER) Skills.copperSawEffect(player, living);
         return hit;
     }
 }

@@ -115,7 +115,7 @@ public class FxEntity extends MobEntity implements IAnimatable {
     }
     private void attack() {
         net.minecraft.entity.Entity o = world.getEntityById(ownerId());
-        if (!(o instanceof net.minecraft.entity.player.PlayerEntity owner)) return;
+        if (!(o instanceof net.minecraft.server.network.ServerPlayerEntity owner)) return;
         if (kind() == CREEPER) { // бежит к цели и взрывается без разрушения блоков
             if (homing == null || !homing.isAlive()) { discard(); return; }
             Vec3d to = homing.getPos().subtract(getPos());
@@ -129,7 +129,7 @@ public class FxEntity extends MobEntity implements IAnimatable {
                     getX(), getY() + 0.5, getZ(), 6, 0.6, 0.6, 0.6, 0);
             playSound(net.minecraft.sound.SoundEvents.ENTITY_GENERIC_EXPLODE, 1, 1.5f);
             homing.timeUntilRegen = 0;
-            homing.damage(DamageSource.player(owner), 30);
+            PassiveArmor.strike(owner, homing, DamageSource.player(owner), 30);
             discard();
             return;
         }
@@ -138,10 +138,10 @@ public class FxEntity extends MobEntity implements IAnimatable {
                 getBoundingBox().expand(reach, kind() == SLASH ? 0.8 : 0.4, reach),
                 x -> x != owner && x.isAlive() && !(x instanceof FxEntity))) {
             if (kind() == PUDDLE) {
-                if (age % 10 == 0) { e.damage(DamageSource.player(owner), damage); e.setOnFireFor(3); }
+                if (age % 10 == 0) { PassiveArmor.strike(owner, e, DamageSource.player(owner), damage); e.setOnFireFor(3); }
             } else if (struck.add(e.getUuid())) {
                 e.timeUntilRegen = 0;
-                e.damage(DamageSource.player(owner), damage);
+                PassiveArmor.strike(owner, e, DamageSource.player(owner), damage);
                 if (kind() == SHARD) { discard(); return; }
             }
         }

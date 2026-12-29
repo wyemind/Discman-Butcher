@@ -2,6 +2,7 @@ package discman.client;
 
 import discman.DiscArmor;
 import discman.Discman;
+import discman.PassiveArmor;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.VertexConsumer;
@@ -14,6 +15,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.Vec3f;
+import net.minecraft.entity.player.PlayerEntity;
 import software.bernie.geckolib3.geo.render.built.GeoBone;
 import software.bernie.geckolib3.model.AnimatedGeoModel;
 import software.bernie.geckolib3.renderers.geo.GeoArmorRenderer;
@@ -52,13 +55,33 @@ final class DiscArmorRenderer extends GeoArmorRenderer<DiscArmor> {
         String name = bone.getName();
         if (name.equals("receiverLeft") || name.equals("receiverRight")) {
             renderReceiver(bone, matrices, buffer, packedLight, overlay, name.equals("receiverLeft") ? 0 : 1);
-        } else if (name.startsWith("neon") || name.startsWith("meter") || name.startsWith("reserve")) {
+        } else if (name.startsWith("beltDisc")) {
+            int slot = name.charAt(name.length() - 1) - '0';
+            int disc = DiscArmor.disc(itemStack, slot + DiscArmor.RECEIVERS);
+            if (disc >= 0) {
+                matrices.push();
+                RenderUtils.translateToPivotPoint(matrices, bone);
+                matrices.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(bone.rotationPointX > 0 ? 90 : -90));
+                matrices.scale(.85f, .85f, .5f);
+                var mesh = new DiscmanRenderer.Mesh(matrices, buffer, packedLight, overlay);
+                SawDiscModels.render(mesh, disc, Vec3d.ZERO, 1, 0, 0);
+                matrices.pop();
+            }
+        } else if (name.startsWith("neon") || name.startsWith("meter")) {
             int band = name.charAt(name.length() - 1) - '0';
             float amount = signal.band(band), pulse = signal.pulse();
             int color = neon(band, amount, pulse);
-            if (name.startsWith("reserve")) {
-                int disc = DiscArmor.disc(itemStack, band + DiscArmor.RECEIVERS);
-                color = disc < 0 ? 0x253145 : Discman.COLORS[disc];
+            if (entityLiving instanceof PlayerEntity player) {
+                float water = PassiveArmor.level(PassiveArmor.visual(player), PassiveArmor.WATER) / 31f;
+                int layer = switch (armorSlot) {
+                    case FEET -> 0;
+                    case LEGS -> 1;
+                    case CHEST -> 2;
+                    case HEAD -> 3;
+                    default -> 4;
+                };
+                double swell = Math.min(1, Math.max(0, water * 4 - layer));
+                color = Paint.mix(color, 0xC4FAFF, swell * (.31 + .54 * pulse));
             }
             matrices.push();
             if (name.startsWith("meter")) {

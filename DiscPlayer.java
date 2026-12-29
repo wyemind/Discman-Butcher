@@ -288,6 +288,11 @@ public final class DiscPlayer {
             while ((beat = p.beats.peek()) != null && beat.frame() <= frame) {
                 hue = p.beats.poll().hue();
                 pulse = 1;
+                var player = MinecraftClient.getInstance().player;
+                if (player != null && controls(player.getMainHandStack())
+                        && discman.DiscArmor.hasPassive(player, discman.Skills.COPPER)
+                        && ClientPlayNetworking.canSend(discman.PassiveArmor.BEAT))
+                    ClientPlayNetworking.send(discman.PassiveArmor.BEAT, PacketByteBufs.create());
             }
         }
         smoothBands(bands, targetBands, delta);

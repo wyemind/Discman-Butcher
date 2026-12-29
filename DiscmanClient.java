@@ -3,7 +3,6 @@ package discman.client;
 import discman.Discman;
 import discman.DiscArmor;
 import discman.SawAudio;
-import discman.SawCombo;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -38,12 +37,7 @@ public class DiscmanClient implements ClientModInitializer {
             DiscPlayer.updateVisuals();
             SawMotion.update(net.minecraft.client.MinecraftClient.getInstance());
         });
-        ClientPlayNetworking.registerGlobalReceiver(SawCombo.UPDATE, (client, handler, buf, sender) -> {
-            int player = buf.readVarInt();
-            long score = buf.readVarLong();
-            int gain = buf.readVarInt(), multiplier = buf.readVarInt();
-            client.execute(() -> ComboDisplay.update(client, player, score, gain, multiplier));
-        });
+        WorldRenderEvents.AFTER_ENTITIES.register(PassiveArmorFeature::firstPersonFloe);
         BuiltinItemRendererRegistry.INSTANCE.register(Discman.ITEM, new DiscmanRenderer());
         for (int i = 0; i < Discman.DISC_ITEMS.length; i++) {
             int disc = i;
@@ -52,7 +46,10 @@ public class DiscmanClient implements ClientModInitializer {
                             SawDiscModels.renderItem(disc, matrices, buffers, light, overlay));
         }
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
-            if (renderer instanceof PlayerEntityRenderer player) helper.register(new HeldSawFeature(player));
+            if (renderer instanceof PlayerEntityRenderer player) {
+                helper.register(new HeldSawFeature(player));
+                helper.register(new PassiveArmorFeature(player));
+            }
         });
         ClientPlayNetworking.registerGlobalReceiver(Discman.AUDIO_DOWN, (client, handler, buf, sender) -> {
             int type = buf.readByte();
@@ -108,7 +105,6 @@ public class DiscmanClient implements ClientModInitializer {
                 InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_R, "category.discman"));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             DiscPlayer.tick(client);
-            ComboDisplay.tick(client);
             boolean holding = client.player != null && client.player.getMainHandStack().isOf(Discman.ITEM);
             while (next.wasPressed()) if (holding && DiscPlayer.controls(client.player.getMainHandStack())) DiscPlayer.nextTrack();
             while (armor.wasPressed()) {

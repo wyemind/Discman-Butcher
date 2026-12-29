@@ -25,7 +25,7 @@ public final class ArmorDiscHandler extends ScreenHandler {
             });
         }
         for (int i = 0; i < DiscArmor.SLOTS; i++) {
-            int x = i < DiscArmor.RECEIVERS ? 54 + 52 * i : 44 + 24 * (i - DiscArmor.RECEIVERS);
+            int x = i < DiscArmor.RECEIVERS ? 54 + 52 * i : 40 + 22 * (i - DiscArmor.RECEIVERS) + (i >= 4 ? 12 : 0);
             addSlot(new Slot(discs, i, x, i < DiscArmor.RECEIVERS ? 33 : 78) {
                 @Override public boolean canInsert(ItemStack stack) { return Discman.discIndex(stack.getItem()) >= 0; }
                 @Override public int getMaxItemCount() { return 1; }

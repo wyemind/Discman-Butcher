@@ -71,6 +71,12 @@ public final class SawAudio {
         ServerPlayNetworking.send(player, Discman.AUDIO_DOWN, packet);
     }
 
+    static UUID playingSaw(ServerPlayerEntity player) {
+        UUID id = id(player.getMainHandStack());
+        Track track = id == null ? null : TRACKS.get(id);
+        return track != null && track.operator.equals(player.getUuid()) ? id : null;
+    }
+
     static void discChanged(ServerPlayerEntity player, ItemStack saw) {
         UUID id = id(saw);
         Track track = id == null ? null : TRACKS.get(id);
