@@ -52,6 +52,25 @@ final class Paint {
                 .color(color >> 16 & 255, color >> 8 & 255, color & 255, alpha)
                 .texture(0, 0).overlay(OverlayTexture.DEFAULT_UV).light(15728880).normal(normal, 0, 1, 0).next();
     }
+    void textureQuad(Identifier texture, boolean translucent, Vec3d a, Vec3d b, Vec3d c, Vec3d d,
+                     float u, float v0, float u1, float v1, int color, int alpha) {
+        VertexConsumer out = v.getBuffer(translucent ? RenderLayer.getEntityTranslucent(texture)
+                : RenderLayer.getEntityCutoutNoCull(texture));
+        Matrix4f pos = m.peek().getPositionMatrix();
+        Matrix3f normal = m.peek().getNormalMatrix();
+        textured(out, pos, normal, a, u, v0, color, alpha);
+        textured(out, pos, normal, b, u1, v0, color, alpha);
+        textured(out, pos, normal, c, u1, v1, color, alpha);
+        textured(out, pos, normal, d, u, v1, color, alpha);
+    }
+
+    private static void textured(VertexConsumer out, Matrix4f pos, Matrix3f normal, Vec3d p,
+                                 float u, float v, int color, int alpha) {
+        out.vertex(pos, (float) p.x, (float) p.y, (float) p.z)
+                .color(color >> 16 & 255, color >> 8 & 255, color & 255, alpha)
+                .texture(u, v).overlay(OverlayTexture.DEFAULT_UV).light(15728880).normal(normal, 0, 1, 0).next();
+    }
+
     private void defer(Vec3d p, int color, int alpha) {
         Vector4f q = new Vector4f((float) p.x, (float) p.y, (float) p.z, 1);
         q.transform(m.peek().getPositionMatrix());

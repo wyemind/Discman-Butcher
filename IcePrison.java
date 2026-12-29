@@ -36,7 +36,8 @@ final class IcePrison {
             }
         }
         shards.sort(Comparator.comparingDouble((Shard shard) -> shard.base.squaredDistanceTo(camera)).reversed());
-        for (Shard shard : shards) draw(p, shard);
+        for (Shard shard : shards)
+            IceCrystal.draw(p, shard.base, shard.tip, shard.width, shard.seed, shard.opacity);
         if (!shattered) {
             double frost = Math.min(1, (t - 105) / 75.0);
             p.ring(center.add(0, 0.07, 0), 0.55 + frost * 1.57, 0.033, 0, 0, 0xC0F9FF, 154);
@@ -50,30 +51,4 @@ final class IcePrison {
     }
 
     private record Shard(Vec3d base, Vec3d tip, double width, int seed, int opacity) {}
-
-    private static void draw(Paint p, Shard s) {
-        Vec3d axis = s.tip.subtract(s.base).normalize();
-        if (axis.lengthSquared() < 0.01 || s.opacity <= 0) return;
-        Vec3d u = axis.crossProduct(Math.abs(axis.y) > 0.9 ? new Vec3d(1, 0, 0) : new Vec3d(0, 1, 0)).normalize();
-        Vec3d v = axis.crossProduct(u);
-        Vec3d waist = s.base.lerp(s.tip, 0.54 + 0.045 * (s.seed % 4));
-        Vec3d[] foot = new Vec3d[6], rim = new Vec3d[6];
-        for (int i = 0; i < rim.length; i++) {
-            double a = i * Math.PI / 3 + s.seed * 0.59;
-            Vec3d offset = u.multiply(Math.cos(a) * s.width).add(v.multiply(Math.sin(a) * s.width));
-            foot[i] = s.base.add(offset.multiply(0.55));
-            rim[i] = waist.add(offset).add(axis.multiply((i % 3 - 1) * s.width * 0.38));
-        }
-        int[] glass = {0x439BDB, 0x8DE2F0, 0xBDF5FF, 0x489FDC, 0x9679EE, 0x90DCF6};
-        for (int i = 0; i < rim.length; i++) {
-            int j = (i + 1) % rim.length;
-            int color = glass[(i + s.seed) % glass.length];
-            p.add(foot[i], foot[j], rim[j], rim[i], 0x527FBA, color, s.opacity * 2 / 3, s.opacity);
-            p.add(rim[i], rim[j], s.tip, s.tip, color, 0xDDFBFF, s.opacity, s.opacity * 4 / 5);
-            if ((i + s.seed) % 3 == 0) {
-                p.tube(foot[i], rim[i], s.width * 0.047, s.width * 0.035, 4, 0xADEEFF, s.opacity, true);
-                p.tube(rim[i], s.tip, s.width * 0.04, 0, 4, 0xE5FCFF, s.opacity, true);
-            }
-        }
-    }
 }

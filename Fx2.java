@@ -12,35 +12,16 @@ final class Fx2 {
     static void stage(FxEntity e, Paint p, float t, Vec3d camera) {
         int kind = e.kind();
         Vec3d look = Vec3d.fromPolar(0, e.aimYaw());
-        if (kind == FxEntity.EMERALD_STAGE) p.sky(42, 0x3A9A5A, 0x06241A);
-        else if (kind == FxEntity.LAPIS_STAGE) p.sky(46, 0x41557A, 0x070C1E);
-        else if (kind == FxEntity.DIAMOND_STAGE) p.sky(42, 0x9ADCF8, 0x0E2A4A);
-        else p.sky(96, 0x8B281A, 0x1B101E);
-        if (kind == FxEntity.EMERALD_STAGE) {
-            p.stars(40, 90, t, 0x9CFFC0);
-            p.rays(new Vec3d(0, 26, 0), 12, 30, 1.6, 0x3FE070, t);
-            p.sparks(look.multiply(3), 2.6, 5, 70, t, 0x8CFFB0);
-        } else if (kind == FxEntity.LAPIS_STAGE) {
-            p.ball(new Vec3d(-20, 27, 26), 2.6, 2.6, 2.6, 0xE8F0FF, 255, true);
-            p.halo(new Vec3d(-20, 27, 26), 4.5, 0x6080C0, 50);
-            if ((int) t % 50 < 3) p.sky(44.5, 0x8FA8D8, 0x223058);
-        } else if (kind == FxEntity.DIAMOND_STAGE) {
-            p.stars(40, 160, t, 0xFFFFFF);
-            p.aurora(37, t, 0x30FFB0, 0x6070FF);
-            p.sparks(Vec3d.ZERO, 7, 6, 90, t, 0xBFF4FF);
-        } else {
-            p.sparks(Vec3d.ZERO, 12, 9, 160, t, 0xFF8A20);
-            p.aurora(83, t, 0xAC331E, 0xEE872F);
-        }
         Random r = new Random(e.getId());
         if (kind == FxEntity.EMERALD_STAGE) {
+            StageFloor.render(p, kind);
             for (int i = 0; i < 60; i++) { // листья в вихре
                 double a = i * 0.63 + t * 0.05, d = 4 + i % 9 * 2.2;
                 Vec3d c = new Vec3d(Math.cos(a) * d, 0.5 + i % 13 + Math.sin(t * 0.1 + i), Math.sin(a) * d);
                 Vec3d fwd = new Vec3d(-Math.sin(a), 0, Math.cos(a)).multiply(0.3);
                 p.glow(c.add(fwd), c.add(0, 0.13, 0), c.subtract(fwd), c.add(0, -0.13, 0), i % 2 == 0 ? 0x3FE070 : 0xB0FFB8, 230);
             }
-            for (int i = 0; i < 3; i++) p.ring(look.multiply(3).add(0, 0.6 + i * 1.1, 0), 2.2 - i * 0.2, 0.025, 0.15, t * (0.08 + i * 0.03), 0xCFFFE0, 140);
+
         } else if (kind == FxEntity.LAPIS_STAGE) {
             Models.sea(p, 4, t);
             p.m.push();
@@ -91,22 +72,11 @@ final class Fx2 {
                     0.05, 0.05, 0.05, 0xFFFFFF, 230, true);
         } else {
             basalt(p);
-            for (int i = 0; i < 26; i++) { // вулканы, лавопады и скалы
-                double a = i * Math.PI / 13, d = 16 + i % 5 * 3, h = 5 + i % 7 * 1.55;
-                Vec3d c = new Vec3d(Math.cos(a) * d, -1, Math.sin(a) * d);
-                double base = i % 3 == 0 ? 5.4 : 2.2;
-                p.tube(c, c.add(0, h, 0), base, 0.78, 7, 0x26171D, 255, false);
-                if (i % 3 == 0) {
-                    p.ring(c.add(0, h + 0.13, 0), 0.81, 0.16, 0, 0, 0xFFA327, 235);
-                    for (int plume = 0; plume < 3; plume++) {
-                        double phase = (t * 0.04 + plume) % 3;
-                        Vec3d smoke = c.add(phase * 0.56, h + phase * 1.65, -phase * 0.43);
-                        p.ball(smoke, 0.65 + phase * 0.65, 0.48 + phase * 0.34,
-                                0.65 + phase * 0.52, 0x482933, (int) (208 - phase * 46), false);
-                    }
-                }
-                if (i % 3 == 0) p.tube(c.add(0, h, 0).multiply(1), c.add(-Math.cos(a) * 1.9, 0.6, -Math.sin(a) * 1.9), 0.16, 0.45, 6, 0xFF6A10, 230, true);
-                p.ball(c.add(0, h + 0.1, 0), 0.55, 0.2, 0.55, 0xFF7A18, 255, true);
+            for (int i = 0; i < 17; i++) {
+                double a = i * 2.39996, distance = 21 + i % 4 * 3.7;
+                double height = 4.9 + (i * 3 % 8) * 1.06, width = 2.8 + (i * 7 % 5) * 0.63;
+                Vec3d foot = new Vec3d(Math.cos(a) * distance, -0.75, Math.sin(a) * distance);
+                volcanicRidge(p, foot, a, height, width, i);
             }
             for (int i = 0; i < 100; i++) p.ball(new Vec3d(r.nextGaussian() * 11, (t * 0.14 + i * 0.6) % 16, r.nextGaussian() * 11),
                     0.06, 0.09, 0.06, i % 2 == 0 ? 0xFF8A20 : 0xFFD040, 230, true);
@@ -127,21 +97,8 @@ final class Fx2 {
                 }
             }
             if (t < SolarDive.IMPACT) {
-                double size = SolarDive.RADIUS;
-                Vec3d c = SolarDive.sun(Vec3d.ZERO, e.aimYaw(), t);
-                for (int i = 1; i < 11 && t > 28; i++) {
-                    Vec3d old = SolarDive.sun(Vec3d.ZERO, e.aimYaw(), Math.max(25, t - i * 2.0));
-                    double wakeRadius = size * (0.76 - i / 18.0);
-                    p.ball(old, wakeRadius, wakeRadius, wakeRadius, i % 2 == 0 ? 0xFF9426 : 0xC7320C, 82 - i * 6, true);
-                }
-                p.halo(c, size * 2.3, 0xFF4A00, 85);
-                p.rays(c, 12, size * 2.5, size * 0.14, 0xFFA020, t * 3);
-                Vec3d wakeDirection = SolarDive.sun(Vec3d.ZERO, e.aimYaw(), Math.max(0, t - 8)).subtract(c);
-                if (wakeDirection.lengthSquared() > 0.02) {
-                    Vec3d tail = c.add(wakeDirection.multiply(3.1));
-                    Vec3d bank = new Vec3d(-look.z, 0, look.x).multiply(size * 0.76);
-                    p.add(c.add(bank), c.subtract(bank), tail, tail, 0xFFE364, 0xFF3010, 170, 0);
-                }
+                Vec3d center = SolarDive.sun(Vec3d.ZERO, e.aimYaw(), t);
+                HeatEffects.sun(p, center, camera, e.aimYaw(), t);
             } else {
                 double k = t - SolarDive.IMPACT, d = Math.min(13, 0.6 + k * 0.75), fade = Math.max(0.05, 1 - k / 45);
                 p.ring(f.add(0, 0.16, 0), 1 + k * 0.72, 0.45 * fade, 0, 0, 0xFFF2AA, (int) (250 * fade));
@@ -154,6 +111,31 @@ final class Fx2 {
                     Vec3d c = f.add(Math.cos(a) * d * 0.8, 0, Math.sin(a) * d * 0.8);
                     p.tube(c, c.add(0, 4 * fade, 0), 0.6 * fade, 0, 6, 0xFF7A10, 230, true);
                 }
+            }
+        }
+    }
+
+    private static void volcanicRidge(Paint p, Vec3d base, double heading, double height, double width, int seed) {
+        Vec3d crest = base.add(Math.cos(heading) * 1.3, height, Math.sin(heading) * .8);
+        for (int i = 0; i < 8; i++) {
+            double a = (i + seed * .17) * Math.PI / 4, b = a + Math.PI / 4;
+            double w1 = width * (.72 + .26 * Math.sin(i * 3.1 + seed));
+            double w2 = width * (.72 + .26 * Math.sin((i + 1) % 8 * 3.1 + seed));
+            Vec3d footA = base.add(Math.cos(a) * w1, 0, Math.sin(a) * w1);
+            Vec3d footB = base.add(Math.cos(b) * w2, 0, Math.sin(b) * w2);
+            Vec3d shoulderA = crest.add(Math.cos(a) * w1 * .46, -height * (.32 + .11 * Math.sin(i * 1.7)), Math.sin(a) * w1 * .46);
+            Vec3d shoulderB = crest.add(Math.cos(b) * w2 * .46, -height * (.32 + .11 * Math.sin(((i + 1) % 8) * 1.7)), Math.sin(b) * w2 * .46);
+            Vec3d capA = crest.add(Math.cos(a) * .58, .2, Math.sin(a) * .58);
+            Vec3d capB = crest.add(Math.cos(b) * .58, .2, Math.sin(b) * .58);
+            int tone = Paint.mix(0x261B26, 0x67373A, i / 9.0);
+            p.grad(footA, footB, shoulderB, shoulderA, 0x221922, tone, 255);
+            p.grad(shoulderA, shoulderB, capB, capA, tone, 0x4C252E, 255);
+            if ((i + seed) % 5 == 0) {
+                Vec3d upper = capA.lerp(capB, .51);
+                Vec3d middle = shoulderA.lerp(shoulderB, .38).add(0,.01,0);
+                Vec3d end = footA.lerp(footB, .72).add(0,.04,0);
+                p.tube(upper, middle, .075, .12, 4, 0xFF9A48, 225, true);
+                p.tube(middle, end, .12, .062, 4, 0xBF4126, 185, true);
             }
         }
     }

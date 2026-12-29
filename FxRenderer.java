@@ -1,12 +1,10 @@
 package discman.client;
 
 import discman.FxEntity;
-import discman.SolarDive;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.util.math.Vec3f;
 import software.bernie.geckolib3.renderers.geo.GeoEntityRenderer;
-import java.util.Random;
 import net.minecraft.client.render.Frustum;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.entity.EntityRendererFactory;
@@ -25,6 +23,11 @@ public class FxRenderer extends GeoEntityRenderer<FxEntity> {
         Vec3d here = lerped(e, delta);
         Vec3d camera = MinecraftClient.getInstance().gameRenderer.getCamera().getPos().subtract(here);
         switch (e.kind()) {
+            case FxEntity.MAGMA, FxEntity.MAGMA_TRAIL, FxEntity.PUDDLE -> HeatEffects.magma(e, p, camera, t);
+            case FxEntity.ICEWAVE -> IceSkillsFx.wave(p, Vec3d.fromPolar(0, e.aimYaw()), camera, t);
+            case FxEntity.SHARD -> IceSkillsFx.projectile(p, Vec3d.fromPolar(e.aimPitch(), e.aimYaw()), camera, t, e.getId());
+            case FxEntity.COPPER_DASH -> CopperDashFx.trail(p, Vec3d.fromPolar(0, e.aimYaw()), camera, e.length(), t, e.getId());
+            case FxEntity.DASH_STRIKE -> CopperDashFx.strike(p, camera, t, e.getId());
             case FxEntity.ORB -> AbilityLight.lightningBall(p, Vec3d.ZERO, camera, 1.29, t);
             case FxEntity.BREATH -> AbilityLight.breath(p, Vec3d.fromPolar(e.aimPitch(), e.aimYaw()), camera, 6.25, t);
             case FxEntity.BEAM, FxEntity.BIG_BEAM -> {
@@ -66,7 +69,6 @@ public class FxRenderer extends GeoEntityRenderer<FxEntity> {
     private void renderModel(FxEntity e, float entityYaw, float delta, float t, MatrixStack m,
                              VertexConsumerProvider buffers, int light) {
         int kind = e.kind();
-        if (kind == FxEntity.NETHER_STAGE && t >= SolarDive.IMPACT) return;
         float facing = kind == FxEntity.CREEPER ? entityYaw : e.aimYaw();
         if (kind == FxEntity.GOLD) {
             Entity hero = e.world.getEntityById(e.ownerId());
@@ -74,19 +76,7 @@ public class FxRenderer extends GeoEntityRenderer<FxEntity> {
         }
 
         m.push();
-        if (kind == FxEntity.NETHER_STAGE) {
-            Vec3d center = SolarDive.sun(Vec3d.ZERO, facing, t);
-            m.translate(center.x, center.y, center.z);
-        }
         m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(-facing));
-        if (kind == FxEntity.SHARD || kind == FxEntity.MAGMA_TRAIL)
-            m.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(e.aimPitch()));
-        if (kind == FxEntity.MAGMA_TRAIL || kind == FxEntity.COPPER_DASH)
-            m.scale(1, 1, Math.max(0.01f, e.length()) + 0.025f);
-        if (kind == FxEntity.MAGMA_TRAIL) {
-            float width = 1 - 0.43f * Math.min(1, t / 160f);
-            m.scale(width, 1, 1);
-        }
         boolean lit = kind == FxEntity.GOLD || kind == FxEntity.MIDAS_HAND || kind == FxEntity.LAPIS_STAGE
                 || kind == FxEntity.DIAMOND_STAGE || kind == FxEntity.CREEPER;
         int modelLight = lit ? LightmapTextureManager.pack(
@@ -102,63 +92,9 @@ public class FxRenderer extends GeoEntityRenderer<FxEntity> {
 
     private void stage(FxEntity e, Paint p, float t, float delta, Vec3d here, Vec3d camera) {
         int kind = e.kind();
-        if (kind == FxEntity.COPPER) p.sky(42, 0x394F67, 0x070E24);
-        else if (kind == FxEntity.AMETHYST) p.sky(42, 0x69458E, 0x090621);
-        else p.sky(42, 0xD7803D, 0x593044);
-        if (kind == FxEntity.COPPER) {
-            p.stars(41, 60, t, 0xBFD8FF);
-            p.sparks(Vec3d.ZERO, 4, 5, 80, t, 0x7FD0FF);
-            Vec3d eye = new Vec3d(-17, 16, 23);
-            p.ball(eye, 2.4, 2.4, 2.4, 0xCDDDF4, 255, true);
-            p.halo(eye, 5.1, 0x6B99E2, 60);
-            if ((int) t % 34 < 3) p.sky(41, 0x8FA8E8, 0x1A2450);
-        } else if (kind == FxEntity.AMETHYST) {
-            p.stars(40, 220, t, 0xF0D8FF);
-            p.aurora(36, t, 0xA040FF, 0x40D0FF);
-            p.sparks(Vec3d.ZERO, 5, 6, 90, t, 0xD8A8FF);
-            Vec3d temple = new Vec3d(0, 3.4, 0);
-            for (int i = 0; i < 3; i++)
-                p.ring(temple, 10 + i * 2.3, 0.036, 0.13 + i * 0.12, t * 0.028 + i * 1.7,
-                        rainbow(i / 3f + t * 0.004f, 0.45f), 150);
-        } else {
-            p.rays(new Vec3d(0, 30, 0), 18, 34, 1.8, 0xFFD860, t);
-            p.sparks(Vec3d.ZERO, 6, 9, 110, t, 0xFFE870);
-        }
-        Random r = new Random(e.getId());
-        for (int i = 0; i < 26; i++) {
-            double a = r.nextDouble() * Math.PI * 2, far = 26 + r.nextDouble() * 9, high = 3 + r.nextDouble() * 16;
-            Vec3d at = new Vec3d(Math.cos(a) * far, high, Math.sin(a) * far);
-            if (kind == FxEntity.COPPER) {
-                for (int k = 0; k < 4; k++) p.ball(at.add((k - 1.5) * 2.2, 8 + (k % 2), 0), 2.6, 1.3, 2.0, 0x39425E, 235, false);
-                if (((int) t + i * 7) % 40 < 5) Models.bolt(p, at.add(0, 7, 0), at.add(0, -high, 0), i + (int) t / 3, 0.25);
-            } else if (kind == FxEntity.AMETHYST) {
-                Vec3d c = at.add(0, Math.sin(t * 0.05 + i) * 1.2, 0);
-                double lean = Math.sin(i * 2.1) * 0.8;
-                p.crystal(c, c.add(lean, 3.2, 0), 0.6, 0xA45CE8, 220);
-                p.crystal(c, c.add(-lean, -2.0, 0), 0.6, 0x7A3CC0, 220);
-                p.ball(c, 1.6, 1.6, 1.6, rainbow(i / 26f + t * 0.004f, 0.5f), 35, true);
-            } else { // колоннада и монеты
-                Vec3d base = new Vec3d(at.x, -1, at.z);
-                p.tube(base, base.add(0, 1, 0), 1.6, 1.4, 10, 0xB8860B, 255, false);
-                p.tube(base.add(0, 1, 0), base.add(0, 13, 0), 0.95, 0.8, 10, 0xE8B830, 255, false);
-                p.tube(base.add(0, 13, 0), base.add(0, 14, 0), 0.85, 1.6, 10, 0xFFD23C, 255, false);
-                p.ball(base.add(0, 15, 0), 0.8, 0.8, 0.8, 0xFFF0A0, 255, true);
-                double fall = (t * 0.3 + i * 3) % 22;
-                Vec3d coin = new Vec3d(at.x * 0.55, 22 - fall, at.z * 0.55);
-                double spin = t * 0.3 + i;
-                Vec3d axis = new Vec3d(Math.cos(spin), 0, Math.sin(spin)).multiply(0.07);
-                p.tube(coin.subtract(axis), coin.add(axis), 0.5, 0.5, 14, 0xFFD23C, 255, false);
-                p.tube(coin.subtract(axis.multiply(1.3)), coin.add(axis.multiply(1.3)), 0.28, 0.28, 10, 0xC8920E, 255, false);
-            }
-        }
+        StageFloor.render(p, kind);
         Entity hero = e.world.getEntityById(e.ownerId());
         Vec3d h = hero == null ? Vec3d.ZERO : lerped(hero, delta).subtract(here);
-        if (kind == FxEntity.COPPER) {
-            for (int i = 0; i < 3; i++) {
-                double radius = 2.4 + (t * 0.16 + i * 2.2) % 7;
-                p.ring(h.add(0, 0.07 + 0.045 * i, 0), radius, 0.052, 0, t * 0.09, 0x87E5FF, 180);
-            }
-        }
         if (kind == FxEntity.COPPER && t < 52) {
             Vec3d top = h.add(0, 4.2, 0);
             double s = 0.25 + Math.min(1, t / 45) * 1.25;
@@ -167,13 +103,12 @@ public class FxRenderer extends GeoEntityRenderer<FxEntity> {
                 double a = i * 1.26 + t * 0.15;
                 Models.bolt(p, top.add(Math.cos(a) * 7, 4 + Math.sin(a * 2) * 2, Math.sin(a) * 7), top, (int) t * 5 + i, 0.09);
             }
-            p.ring(h.add(0, 0.1, 0), 2.2 - (t % 12) * 0.15, 0.05, 0, t * 0.1, 0x6FC3FF, 220);
+            AbilityLight.disc(p, h.add(0, 0.14, 0), camera, 1.85, 0x6FC3FF, 44);
         } else if (kind == FxEntity.AMETHYST) {
             Vec3d face = Vec3d.fromPolar(0, e.aimYaw()), side = new Vec3d(-face.z, 0, face.x);
             Vec3d blade = h.add(face.multiply(0.6)).add(0, 1.7, 0), meet = blade.add(face.multiply(6)).add(0, 1.5, 0);
             float grow = MathHelper.clamp((t - 20) / 30f, 0, 1);
-            p.ring(h.add(0, 0.1, 0), 2, 0.06, 0, t * 0.05, 0xC89BFF, 230);
-            p.ring(h.add(0, 0.1, 0), 3, 0.04, 0, -t * 0.05, 0xFFFFFF, 160);
+            AbilityLight.disc(p, h.add(0, 0.4, 0), camera, 2.15, 0xB782FF, 49);
             if (grow > 0) for (int i = 0; i < 7; i++) {
                 double a = i * Math.PI * 2 / 7 + t * 0.03;
                 Vec3d bend = blade.add(face.multiply(2.5)).add(side.multiply(Math.cos(a) * 4)).add(0, Math.sin(a) * 3 + 1, 0);

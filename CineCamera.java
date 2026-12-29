@@ -40,6 +40,8 @@ public final class CineCamera {
         world = null;
     }
     public static int shotOf(Entity e) { return shot != 0 && e.getId() == subjectId ? shot : 0; }
+    public static int activeShot() { return shot; }
+    public static float sceneYaw() { return yaw; }
     public static int time() { return time; }
     /** Во время ульты видны только герой и враг. */
     public static boolean hides(Entity e) {

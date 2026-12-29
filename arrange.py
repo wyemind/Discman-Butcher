@@ -13,7 +13,7 @@ R = "src/main/resources/"
 A = R + "assets/discman/"
 put(R + "fabric.mod.json", open("fabric.mod.json", "rb").read())
 put(R + "discman.mixins.json", json.dumps({"required": True, "package": "discman.mixin", "compatibilityLevel": "JAVA_17",
-    "client": ["SawPoseMixin", "FirstPersonSawMixin", "CineCameraMixin", "CineFovMixin", "HideMixin"], "mixins": ["PowderSnowMixin", "MagmaCollisionMixin"], "injectors": {"defaultRequire": 1}}))
+    "client": ["SawPoseMixin", "FirstPersonSawMixin", "CineCameraMixin", "CineFovMixin", "CineSkyMixin", "HideMixin"], "mixins": ["PowderSnowMixin", "MagmaCollisionMixin"], "injectors": {"defaultRequire": 1}}))
 NAMES = {"amethyst": "Аметистовый", "diamond": "Алмазный", "copper": "Медный", "gold": "Золотой",
          "netherite": "Незеритовый", "lapis": "Лазуритовый", "emerald": "Изумрудный"}
 lang = {"item.discman.discman_butcher": "Discman Butcher", "key.discman.track": "Discman: следующая песня",
@@ -84,3 +84,11 @@ for source_dir, resource_dir, pattern in (
         filename = os.path.basename(source)
         with open(source, "rb") as resource:
             put(f"{A}{resource_dir}/abilities/{filename}", resource.read())
+
+
+# Панорамы и текстуры света для кат-сцен.
+for source in sorted(glob.glob("art/atmosphere/*.png")):
+    with open(source, "rb") as resource:
+        destination = A + "textures/atmosphere/" + os.path.basename(source)
+        put(destination, resource.read())
+        put(destination + ".mcmeta", json.dumps({"texture": {"blur": True, "clamp": False}}))

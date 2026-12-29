@@ -248,17 +248,15 @@ public final class Skills {
             to = next;
         }
         double distance = to.distanceTo(from);
-        if (distance > 0.1) fx(p, FxEntity.COPPER_DASH, from.add(0, 0.7, 0), -1, 13)
+        if (distance > 0.1) fx(p, FxEntity.COPPER_DASH, from.add(0, 0.7, 0), -1, 18)
                 .aim(p.getYaw(), 0, (float) distance);
         int struck = 0;
         for (LivingEntity e : targets(p, new Box(from, to).expand(2.5))) {
             if (struck++ == 3) break;
-            fx(p, FxEntity.BOLT, e.getPos(), -1, 12);
+            fx(p, FxEntity.DASH_STRIKE, e.getPos(), -1, 12);
             hit(p, e, 12 * boost(p));
         }
-        for (double k = 0; k <= 1; k += 0.05)
-            particles(w, ParticleTypes.ELECTRIC_SPARK, from.add(to.subtract(from).multiply(k)).add(0, 1, 0), 8, 0.3);
-        for (int i = struck; i < 3; i++) fx(p, FxEntity.BOLT, from.add(to.subtract(from).multiply((i + 1) / 4.0)), -1, 12);
+        for (int i = struck; i < 3; i++) fx(p, FxEntity.DASH_STRIKE, from.add(to.subtract(from).multiply((i + 1) / 4.0)), -1, 12);
         move(p, to, p.getYaw());
         sound(p, SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER, 1.6f);
     }

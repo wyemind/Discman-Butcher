@@ -68,15 +68,22 @@ final class Models {
     }
 
     static void sea(Paint p, double level, float t) {
-        for (int x = -18; x < 18; x++) for (int z = -18; z < 18; z++) {
-            Vec3d a = wave(x, z, level, t), b = wave(x + 1, z, level, t), c = wave(x + 1, z + 1, level, t), d = wave(x, z + 1, level, t);
-            double crest = (a.y + c.y) / 2 - level;
-            p.quad(a, b, c, d, Paint.mix(0x0B2A5E, 0x2E7AB8, crest * 0.9 + 0.3), 255);
-            if (crest > 0.55) p.glow(a.add(0, 0.05, 0), b.add(0, 0.05, 0), c.add(0, 0.05, 0), d.add(0, 0.05, 0), 0xDDF2FF, 110);
+        int edge = 18, count = 2 * edge + 1;
+        Vec3d[][] surface = new Vec3d[count][count];
+        int[][] shades = new int[count][count];
+        for (int x = 0; x < count; x++) for (int z = 0; z < count; z++) {
+            double px = (x - edge) * 2.2, pz = (z - edge) * 2.2;
+            double chop = Math.sin(px * .35 + t * .11) * .50 + Math.cos(pz * .28 + t * .085) * .45
+                    + Math.sin(px * .42 + pz * .27 - t * .13) * .13;
+            double distance = Math.max(Math.abs(px), Math.abs(pz));
+            double spray = Math.max(0, (chop - .61) * 1.35);
+            int water = Paint.mix(0x0B2340, 0x2B5B79, .37 + chop * .47);
+            shades[x][z] = Paint.mix(Paint.mix(water, 0xB3C9D6, spray), 0x52667C, (distance - 21) / 25);
+            surface[x][z] = v(px, level + chop, pz);
         }
-    }
-    private static Vec3d wave(int x, int z, double level, float t) {
-        double px = x * 2.2, pz = z * 2.2;
-        return v(px, level + Math.sin(px * 0.35 + t * 0.11) * 0.5 + Math.cos(pz * 0.28 + t * 0.085) * 0.45, pz);
+        for (int x = 0; x < count - 1; x++) for (int z = 0; z < count - 1; z++) {
+            p.quad4(surface[x][z], surface[x + 1][z], surface[x + 1][z + 1], surface[x][z + 1],
+                    shades[x][z], shades[x + 1][z], shades[x + 1][z + 1], shades[x][z + 1], 255);
+        }
     }
 }
