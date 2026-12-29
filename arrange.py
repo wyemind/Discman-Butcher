@@ -35,7 +35,7 @@ def effect_texture(name, width, height, paint):
         for x in range(width):
             rows.extend(paint(x / (width - 1), y / (height - 1)))
     header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
-    target = A + "textures/effect/" + name + ".png"
+    target = A + "textures/" + name + ".png"
     put(target, b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
         + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
     put(target + ".mcmeta", json.dumps({"texture": {"blur": True, "clamp": True}}))
@@ -44,6 +44,18 @@ def statue_gold(u, v):
     shine = .74 + .20 * math.sin((u * 1.7 + v) * math.tau) ** 2 + .06 * math.sin(u * 15 + v * 49)
     return (min(255, int(255 * shine)), int(190 * shine + 21), int(52 * shine + 7), 255)
 
+def statue_icon(u, v):
+    x, y = round(u * 17), round(v * 17)
+    if not ((5 <= x <= 12 and 2 <= y <= 8)
+            or (3 <= x <= 14 and 9 <= y <= 13)
+            or (2 <= x <= 15 and 14 <= y <= 15)):
+        return (0, 0, 0, 0)
+    if x < 5 or y == 2:
+        return (255, 229, 143, 255)
+    if x > 10 or y == 13:
+        return (171, 106, 34, 255)
+    return (245, 185, 68, 255)
+
 def water_crest(u, v):
     ripple = .48 + .28 * math.sin(50 * u + 19 * v + 1.5 * math.sin(u * 34 - v * 7))
     crest = math.exp(-((v - .13 - .057 * math.sin(u * 20)) / .12) ** 2)
@@ -51,8 +63,9 @@ def water_crest(u, v):
     return (int(27 + 204 * light), int(95 + 154 * light), int(205 + 50 * light),
             int(235 * (1 - v) ** .68 * (.53 + .47 * light)))
 
-effect_texture("statue_gold", 32, 32, statue_gold)
-effect_texture("water_crest", 96, 48, water_crest)
+effect_texture("effect/statue_gold", 32, 32, statue_gold)
+effect_texture("mob_effect/gold_statue", 18, 18, statue_icon)
+effect_texture("effect/water_crest", 96, 48, water_crest)
 put(A + "textures/item/white.png", b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 16, 16, 8, 6, 0, 0, 0))
     + chunk(b"IDAT", zlib.compress((b"\0" + b"\xff" * 64) * 16)) + chunk(b"IEND", b""))
 

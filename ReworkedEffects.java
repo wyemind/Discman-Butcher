@@ -10,7 +10,7 @@ final class ReworkedEffects {
     private ReworkedEffects() {}
 
     static void waterSlash(Paint p, Vec3d forward, float age) {
-        double fade = Math.max(0, 1 - age / 16);
+        double fade = clamp((17 - age) / 10);
         if (fade <= 0) return;
         Vec3d right = UP.crossProduct(forward);
         int alpha = (int) (242 * fade);
@@ -18,8 +18,8 @@ final class ReworkedEffects {
         for (int i = 0; i < samples; i++) {
             double a = 2.0 * i / samples - 1, b = 2.0 * (i + 1) / samples - 1;
             Vec3d edgeA = waterPoint(right, forward, a, age), edgeB = waterPoint(right, forward, b, age);
-            Vec3d wakeA = edgeA.subtract(forward.multiply(.70 * (1 - a * a))).add(0, -.26 * (1 - a * a), 0);
-            Vec3d wakeB = edgeB.subtract(forward.multiply(.70 * (1 - b * b))).add(0, -.26 * (1 - b * b), 0);
+            Vec3d wakeA = edgeA.subtract(forward.multiply(.57 * (1 - a * a))).add(0, -.57 * (1 - a * a), 0);
+            Vec3d wakeB = edgeB.subtract(forward.multiply(.57 * (1 - b * b))).add(0, -.57 * (1 - b * b), 0);
             p.textureQuad(WATER, true, edgeA, edgeB, wakeB, wakeA,
                     i / (float) samples, 0, (i + 1f) / samples, 1, 0xFFFFFF, alpha);
             p.ribbon(edgeA, edgeB, UP.multiply(.065 * (1 - a * a)), UP.multiply(.065 * (1 - b * b)),
@@ -38,7 +38,7 @@ final class ReworkedEffects {
     private static Vec3d waterPoint(Vec3d right, Vec3d forward, double f, float age) {
         return right.multiply(f * (1.43 + age * .023))
                 .add(forward.multiply(.45 - .70 * f * f))
-                .add(0, .33 * f + .07 * Math.sin(f * 9 + age * .55) * (1 - f * f), 0);
+                .add(0, .58 * f + .29 * (1 - f * f) + .07 * Math.sin(f * 9 + age * .55) * (1 - f * f), 0);
     }
 
     static void amethystFocus(Paint p, Vec3d meet, Vec3d forward, float time) {

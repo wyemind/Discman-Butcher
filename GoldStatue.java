@@ -25,4 +25,6 @@ public final class GoldStatue {
     }
 
     public static boolean active(LivingEntity target) { return target.hasStatusEffect(EFFECT); }
+
+    public static boolean isStatueEffect(StatusEffectInstance effect) { return effect.getEffectType() == EFFECT; }
 }

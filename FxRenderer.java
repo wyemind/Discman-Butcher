@@ -30,8 +30,8 @@ public class FxRenderer extends GeoEntityRenderer<FxEntity> {
             case FxEntity.DASH_STRIKE -> CopperDashFx.strike(p, camera, t, e.getId());
             case FxEntity.COPPER_WAKE -> CopperSawFx.wake(p, camera, Vec3d.fromPolar(e.aimPitch(), e.aimYaw()).multiply(e.length()), t);
             case FxEntity.DISC_FINISH -> SawFinishFx.render(p, camera, e.style(), e.length(), t, e.getId());
-            case FxEntity.SLASH -> ReworkedEffects.waterSlash(p, Vec3d.fromPolar(0, e.aimYaw()), t);
-            case FxEntity.SOLAR_IMPACT -> ReworkedEffects.solarImpact(p, camera, t);
+            case FxEntity.SLASH -> ReworkedEffects.waterSlash(p, Vec3d.fromPolar(0, e.aimYaw()), e.age + delta);
+            case FxEntity.SOLAR_IMPACT -> ReworkedEffects.solarImpact(p, camera, e.age + delta);
             case FxEntity.COPPER_CONTACT, FxEntity.COPPER_FINISH -> {
                 boolean finish = e.kind() == FxEntity.COPPER_FINISH;
                 Entity target = finish ? null : e.world.getEntityById(e.targetId());
