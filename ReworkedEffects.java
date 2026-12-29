@@ -64,8 +64,8 @@ final class ReworkedEffects {
     }
 
     static void solarImpact(Paint p, Vec3d camera, float age) {
-        double flash = Math.exp(-age * .15);
-        double fade = clamp(1 - age / 42);
+        double flash = Math.exp(-age * .11);
+        double fade = clamp((46 - age) / 30);
         if (fade <= 0) return;
         Vec3d center = new Vec3d(0, 3.2 + age * .025, 0);
         Vec3d normal = camera.subtract(center).normalize();
@@ -74,7 +74,7 @@ final class ReworkedEffects {
         Vec3d up = normal.crossProduct(right).multiply(.83);
         p.textureQuad(PLASMA, true, center.subtract(right).add(up), center.add(right).add(up),
                 center.add(right).subtract(up), center.subtract(right).subtract(up),
-                0, 0, 1, 1, 0xFFFFFF, (int) (255 * Math.max(flash, .81 * fade * fade)));
+                0, 0, 1, 1, 0xFFFFFF, (int) (255 * Math.max(flash, .84 * fade)));
         double radius = .6 + age * .42;
         for (int i = 0; i < 44; i++) {
             double a = i * Math.PI / 22, b = (i + 1) * Math.PI / 22;

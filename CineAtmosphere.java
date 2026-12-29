@@ -2,6 +2,7 @@ package discman.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import discman.FxEntity;
+import discman.SolarDive;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.GameRenderer;
@@ -58,7 +59,8 @@ public final class CineAtmosphere {
 
     public static int fogColor() {
         Theme theme = currentTheme();
-        return theme == null ? -1 : theme.haze;
+        if (theme == null) return -1;
+        return theme == Theme.NETHER ? Paint.mix(theme.haze, 0xFFAD67, flash(theme, CineCamera.time())) : theme.haze;
     }
 
     public static boolean draw(MatrixStack matrices, float delta, Runnable setupFog) {
@@ -102,6 +104,10 @@ public final class CineAtmosphere {
     }
 
     private static float flash(Theme theme, float time) {
+        if (theme == Theme.NETHER) {
+            float sinceImpact = time - SolarDive.IMPACT;
+            return sinceImpact >= 0 ? 0.76f * (float) Math.exp(-sinceImpact / 9.0) : 0;
+        }
         if (theme != Theme.COPPER && theme != Theme.LAPIS) return 0;
         float phase = (time + 9) % (theme == Theme.COPPER ? 33 : 50);
         return (float) Math.exp(-Math.abs(phase - 12) * 0.72);
