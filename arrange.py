@@ -16,14 +16,42 @@ put(R + "discman.mixins.json", json.dumps({"required": True, "package": "discman
     "client": ["SawPoseMixin", "FirstPersonSawMixin", "RhythmHotbarMixin", "RhythmInventoryMixin", "CineCameraMixin",
                "CineFovMixin", "CineSkyMixin", "CineFogMixin", "HideMixin", "StatueRenderMixin"],
     "mixins": ["PowderSnowMixin", "MagmaCollisionMixin", "SawHitMixin", "GoldStatueMixin",
-               "StatueMovementMixin", "StatueAiMixin"], "injectors": {"defaultRequire": 1}}))
+               "StatueMovementMixin", "StatueAiMixin", "DiscPassivesMixin"], "injectors": {"defaultRequire": 1}}))
 NAMES = {"amethyst": "Аметистовый", "diamond": "Алмазный", "copper": "Медный", "gold": "Золотой",
          "netherite": "Незеритовый", "lapis": "Лазуритовый", "emerald": "Изумрудный"}
 lang = {"item.discman.discman_butcher": "Discman Butcher", "key.discman.track": "Discman: следующая песня",
         "category.discman": "Discman", "key.discman.skill": "Discman: приём", "key.discman.ult": "Discman: ульта", "key.discman.skill2": "Discman: приём 2", "key.discman.golemjump": "Discman: прыжок голема"}
 lang.update({f"item.discman.disc_{k}": v + " диск" for k, v in NAMES.items()})
 lang["effect.discman.gold_statue"] = "Позолота Мидаса"
+armor_text = {
+    "item.discman.rhythm_helmet": ("Шлем Discman", "Rhythm Helmet"),
+    "item.discman.rhythm_chestplate": ("Кираса Discman", "Rhythm Chestplate"),
+    "item.discman.rhythm_leggings": ("Поножи Discman", "Rhythm Leggings"),
+    "item.discman.rhythm_boots": ("Ботинки Discman", "Rhythm Boots"),
+    "key.discman.armor": ("Discman: диски брони", "Discman: Armor Discs"),
+    "screen.discman.armor": ("Диски брони", "Armor Discs"),
+    "screen.discman.receivers": ("Активные приёмники", "Active drives"),
+    "screen.discman.belt": ("Пояс · запас", "Belt storage"),
+    "screen.discman.receiver_empty": ("Приёмник даёт пассивку диска", "This drive grants its disc's passive"),
+    "screen.discman.belt_inactive": ("На поясе пассивка выключена", "Passives are inactive in belt storage"),
+    "message.discman.equip_chestplate": ("Надень кирасу Discman", "Equip the Rhythm Chestplate"),
+    "message.discman.hold_saw": ("Возьми Discman Butcher в основную руку", "Hold Discman Butcher in your main hand"),
+    "message.discman.casting": ("Дождись конца способности", "Wait for the ability to finish"),
+    "message.discman.empty_receivers": ("Вставь диск в приёмник через Shift + R", "Use Sneak + R to load a drive"),
+    "message.discman.swapped": ("Диск в резаке: %s", "Saw disc: %s"),
+    "passive.discman.amethyst": ("−25% урона от снарядов", "25% less damage from projectiles"),
+    "passive.discman.diamond": ("Ходьба по воде, скорость на льду и защита от замерзания", "Walk on water, move faster on ice and resist freezing"),
+    "passive.discman.copper": ("×2 урон в дождь", "Double damage in rain"),
+    "passive.discman.gold": ("Шанс добыть золото за убийство моба", "Chance to earn gold from mob kills"),
+    "passive.discman.netherite": ("Огнестойкость, ходьба по лаве и двойной прыжок", "Fire resistance, lava walking and a double jump"),
+    "passive.discman.lapis": ("Под водой: ×2 урон, дыхание, зрение и быстрое плавание", "Underwater: double damage, breathing, vision and faster swimming"),
+    "passive.discman.emerald": ("Скидки у жителей", "Villager discounts"),
+}
+lang.update({key: pair[0] for key, pair in armor_text.items()})
 put(A + "lang/ru_ru.json", json.dumps(lang, ensure_ascii=False))
+english = {key: pair[1] for key, pair in armor_text.items()}
+english.update({f"item.discman.disc_{k}": k.title() + " Disc" for k in NAMES})
+put(A + "lang/en_us.json", json.dumps(english))
 
 def chunk(kind, data):
     return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
@@ -104,6 +132,18 @@ def mc(n):
 
 recipe("discman_butcher", [" QI", "NBI", "SI "], {"Q": mc("quartz"), "I": mc("iron_ingot"),
     "N": mc("note_block"), "B": mc("blaze_rod"), "S": mc("stick")})
+for piece, pattern in {
+    "helmet": ["NQN", "C C"],
+    "chestplate": ["N N", "CQC", "NRN"],
+    "leggings": ["NRN", "C C", "N N"],
+    "boots": ["C C", "N N"],
+}.items():
+    name = "rhythm_" + piece
+    ingredients = {"N": mc("netherite_ingot"), "C": mc("copper_ingot"), "Q": mc("quartz"), "R": mc("redstone")}
+    recipe(name, pattern, {key: value for key, value in ingredients.items() if any(key in row for row in pattern)})
+    with open(f"art/armor_icons/{name}.png", "rb") as icon:
+        put(f"{A}textures/item/{name}.png", icon.read())
+    put(f"{A}models/item/{name}.json", json.dumps({"parent": "item/generated", "textures": {"layer0": f"discman:item/{name}"}}))
 
 CENTER = {"amethyst": ("amethyst_shard", (164, 92, 232)), "diamond": ("diamond", (69, 230, 224)),
     "copper": ("copper_ingot", (224, 122, 74)), "gold": ("gold_ingot", (255, 210, 60)),
@@ -151,7 +191,8 @@ for source_dir, resource_dir, pattern in (
     for source in sorted(glob.glob(f"art/runtime/{source_dir}/{pattern}")):
         filename = os.path.basename(source)
         with open(source, "rb") as resource:
-            put(f"{A}{resource_dir}/abilities/{filename}", resource.read())
+            directory = resource_dir if filename.startswith("rhythm_armor.") else resource_dir + "/abilities"
+            put(f"{A}{directory}/{filename}", resource.read())
 
 
 # Панорамы и текстуры света для кат-сцен.

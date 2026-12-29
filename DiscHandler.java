@@ -4,7 +4,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.screen.slot.SlotActionType;
@@ -19,7 +18,7 @@ public class DiscHandler extends ScreenHandler {
         super(Discman.HANDLER, syncId);
         sawSlot = inv.selectedSlot;
         saw = inv.getStack(sawSlot);
-        if (saw.getSubNbt("Disc") != null) disc.setStack(0, ItemStack.fromNbt(saw.getSubNbt("Disc")));
+        disc.setStack(0, Discman.readDisc(saw.getSubNbt("Disc")));
         disc.addListener(changed -> save(inv.player));
 
         addSlot(new Slot(disc, 0, 80, 34) {
@@ -38,8 +37,10 @@ public class DiscHandler extends ScreenHandler {
 
     private void save(PlayerEntity player) {
         if (player.world.isClient || !saw.isOf(Discman.ITEM)) return;
-        if (disc.getStack(0).isEmpty()) saw.removeSubNbt("Disc");
-        else saw.setSubNbt("Disc", disc.getStack(0).writeNbt(new NbtCompound()));
+        int previous = Discman.inserted(saw);
+        Discman.writeDisc(saw, disc.getStack(0));
+        if (previous != Discman.inserted(saw) && player instanceof net.minecraft.server.network.ServerPlayerEntity serverPlayer)
+            SawAudio.discChanged(serverPlayer, saw);
     }
 
     @Override public boolean canUse(PlayerEntity player) { return player.getInventory().getStack(sawSlot) == saw; }

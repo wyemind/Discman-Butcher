@@ -22,7 +22,7 @@ import net.minecraft.text.LiteralText;
 import net.minecraft.util.math.Vec3d;
 
 public final class SawAudio {
-    public static final int CONTROL = 3, POSITION = 4;
+    public static final int CONTROL = 3, POSITION = 4, DISC_CHANGED = 5;
     private static final String KEY = "DiscmanEmitter";
     private static final Map<UUID, Track> TRACKS = new HashMap<>();
     private static final Map<UUID, Pending> PENDING = new HashMap<>();
@@ -68,6 +68,15 @@ public final class SawAudio {
         PENDING.put(player.getUuid(), new Pending(id, player.getServer().getTicks() + 200));
         PacketByteBuf packet = packet(CONTROL, id);
         packet.writeVarInt(disc);
+        ServerPlayNetworking.send(player, Discman.AUDIO_DOWN, packet);
+    }
+
+    static void discChanged(ServerPlayerEntity player, ItemStack saw) {
+        UUID id = id(saw);
+        Track track = id == null ? null : TRACKS.get(id);
+        if (track == null || !track.operator.equals(player.getUuid())) return;
+        PacketByteBuf packet = packet(DISC_CHANGED, id);
+        packet.writeVarInt(Discman.inserted(saw));
         ServerPlayNetworking.send(player, Discman.AUDIO_DOWN, packet);
     }
 

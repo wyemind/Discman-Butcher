@@ -55,12 +55,12 @@ public final class Skills {
             for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
                 Cast c = CASTS.get(p.getUuid());
                 if (c != null) tick(p, c);
-                Skills2.passive(p);
+                DiscPassives.tick(p);
             }
         });
         // золото: пассивная добыча
         ServerEntityCombatEvents.AFTER_KILLED_OTHER_ENTITY.register((world, killer, killed) -> {
-            if (!(killer instanceof PlayerEntity p) || killed instanceof PlayerEntity || disc(p) != GOLD) return;
+            if (!(killer instanceof PlayerEntity p) || killed instanceof PlayerEntity || !DiscArmor.hasPassive(p, GOLD)) return;
             float roll = world.random.nextFloat();
             if (roll < 0.10f) killed.dropStack(new ItemStack(Items.GOLD_INGOT));
             if (world.random.nextFloat() < 0.22f) killed.dropStack(new ItemStack(Items.GOLD_NUGGET, 2));
@@ -72,7 +72,10 @@ public final class Skills {
     }
 
     /** Во время грозы и дождя медный диск вдвое сильнее. */
-    public static float boost(PlayerEntity p) { return disc(p) == COPPER && p.world.isRaining() ? 2 : Skills2.boost(p); }
+    public static float boost(PlayerEntity p) {
+        return (p.world.isRaining() && DiscArmor.hasPassive(p, COPPER)
+                || p.isSubmergedInWater() && DiscArmor.hasPassive(p, Skills2.LAPIS)) ? 2 : 1;
+    }
 
     /** Эффекты пиления по цели. */
     public static void sawEffect(ServerPlayerEntity p, LivingEntity e) {
@@ -138,7 +141,7 @@ public final class Skills {
         if (GoldStatue.active(p)) return;
         int disc = disc(p);
         if (p.getVehicle() instanceof GolemEntity golem) { golem.command(key); return; }
-        if (key == 6 && disc == Skills2.NETHERITE) {
+        if (key == 6 && DiscArmor.hasPassive(p, Skills2.NETHERITE)) {
             particles(p.getWorld(), ParticleTypes.FLAME, p.getPos(), 40, 0.4);
             sound(p, SoundEvents.ITEM_FIRECHARGE_USE, 1.4f);
             return;
@@ -384,4 +387,6 @@ public final class Skills {
         Cast c = CASTS.get(p.getUuid());
         return c != null && c.kind == FxEntity.MAGMA;
     }
+
+    static boolean isCasting(ServerPlayerEntity player) { return CASTS.containsKey(player.getUuid()); }
 }

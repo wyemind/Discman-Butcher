@@ -1,7 +1,6 @@
 package discman;
 
 import java.util.*;
-import net.minecraft.block.Blocks;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
@@ -19,12 +18,6 @@ public final class Skills2 {
     public static final int DIAMOND = 1, NETHERITE = 4, LAPIS = 5, EMERALD = 6;
     private static final Set<String> HITS = new HashSet<>();
 
-    private static boolean underwater(ServerPlayerEntity p) { return p.isSubmergedInWater(); }
-
-    public static float boost(net.minecraft.entity.player.PlayerEntity p) {
-        return Skills.disc(p) == LAPIS && p.isSubmergedInWater() ? 2 : 1;
-    }
-
     public static void sawEffect(ServerPlayerEntity p, int disc, Vec3d at) {
         ServerWorld w = p.getWorld();
         if (disc == LAPIS) Skills.particles(w, ParticleTypes.SPLASH, at, 50, 0.5);
@@ -38,25 +31,6 @@ public final class Skills2 {
 
     private static void effect(ServerPlayerEntity p, StatusEffect e, int ticks, int level) {
         p.addStatusEffect(new StatusEffectInstance(e, ticks, level, false, false));
-    }
-
-    /** Пассивки, пока диск в пиле и пила в руке. */
-    public static void passive(ServerPlayerEntity p) {
-        int disc = Skills.disc(p);
-        if (p.age % 20 != 0 && disc != DIAMOND) return;
-        if (disc == LAPIS && underwater(p)) {
-            effect(p, StatusEffects.WATER_BREATHING, 400, 0);
-            effect(p, StatusEffects.NIGHT_VISION, 400, 0);
-            effect(p, StatusEffects.DOLPHINS_GRACE, 200, 0);
-        }
-        if (disc == EMERALD) effect(p, StatusEffects.HERO_OF_THE_VILLAGE, 40, 1); // скидки у жителей
-        if (disc == NETHERITE) effect(p, StatusEffects.FIRE_RESISTANCE, 60, 0);
-        if (disc == DIAMOND) {
-            p.setFrozenTicks(0);
-            var under = p.world.getBlockState(new BlockPos(p.getX(), p.getY() - 0.2, p.getZ()));
-            if (under.isOf(Blocks.ICE) || under.isOf(Blocks.PACKED_ICE) || under.isOf(Blocks.BLUE_ICE))
-                if (p.age % 10 == 0) effect(p, StatusEffects.SPEED, 30, 2);
-        }
     }
 
     public static boolean use(ServerPlayerEntity p, int disc, int key) {
@@ -113,7 +87,7 @@ public final class Skills2 {
                     FxEntity s = Skills.fx(p, FxEntity.SLASH, p.getPos().add(dir.multiply(1.5)).add(0, 1.1, 0), -1, 16);
                     s.aim(p.getYaw(), 0, 0);
                     s.velocity = dir;
-                    s.damage = 16 * boost(p);
+                    s.damage = 16 * Skills.boost(p);
                     Skills.sound(p, SoundEvents.ENTITY_PLAYER_SPLASH_HIGH_SPEED, 1.2f);
                     p.swingHand(net.minecraft.util.Hand.MAIN_HAND, true);
                 }

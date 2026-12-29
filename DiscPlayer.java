@@ -224,6 +224,17 @@ public final class DiscPlayer {
         disc = index;
         play();
     }
+
+    static void discChanged(UUID id, int index) {
+        if (current == null || !id.equals(emitter) || index == disc) return;
+        if (index < 0 || index >= Discman.DISCS.length) {
+            stop();
+        } else {
+            disc = index;
+            track = 0;
+            play();
+        }
+    }
     public static void nextTrack() { track++; play(); }
     public static boolean playing() { return current != null; }
     static boolean controls(ItemStack saw) { return current != null && emitter != null && emitter.equals(SawAudio.id(saw)); }
@@ -235,6 +246,8 @@ public final class DiscPlayer {
         if (remote != null) return new DriveLights(true, remote.displayHue, remote.displayPulse, remote.displayBands);
         return new DriveLights(false, colorPhase, 0, QUIET_BANDS);
     }
+
+    static DriveLights localLights() { return new DriveLights(playing(), colorPhase, pulse, bands); }
 
     private static PacketByteBuf packet(int type, UUID id) {
         PacketByteBuf packet = PacketByteBufs.create();

@@ -12,6 +12,7 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.*;
+import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.screen.ScreenHandlerType;
 import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
@@ -32,9 +33,10 @@ public class Discman implements ModInitializer {
     public static final Identifier AUDIO_DOWN = new Identifier("discman", "audio_down");
     public static final int START = 0, DATA = 1, STOP = 2, MAX_BYTES = 10_000_000, CHUNK = 30_000;
 
-    /** id диска и его цвет. Способности добавим позже. */
+    /** Идентификаторы дисков и их основные цвета. */
     public static final String[] DISCS = {"amethyst", "diamond", "copper", "gold", "netherite", "lapis", "emerald"};
     public static final int[] COLORS = {0xA45CE8, 0x45E6E0, 0xE07A4A, 0xFFD23C, 0x6B5A66, 0x2E5BE0, 0x2FE06A};
+    private static final String DISC_PREFIX = "discman:disc_";
 
     public static final Item[] DISC_ITEMS = new Item[DISCS.length];
     public static ScreenHandlerType<DiscHandler> HANDLER;
@@ -56,10 +58,30 @@ public class Discman implements ModInitializer {
         for (int i = 0; i < DISC_ITEMS.length; i++) if (DISC_ITEMS[i] == item) return i;
         return -1;
     }
+
+    static int discIndex(NbtCompound stack) {
+        if (stack == null || stack.getByte("Count") <= 0) return -1;
+        String id = stack.getString("id");
+        if (!id.startsWith(DISC_PREFIX)) return -1;
+        for (int i = 0; i < DISCS.length; i++) if (id.length() == DISC_PREFIX.length() + DISCS[i].length()
+                && id.endsWith(DISCS[i])) return i;
+        return -1;
+    }
+
+    static ItemStack readDisc(NbtCompound stack) {
+        if (discIndex(stack) < 0) return ItemStack.EMPTY;
+        ItemStack disc = ItemStack.fromNbt(stack);
+        disc.setCount(1);
+        return disc;
+    }
+
+    static void writeDisc(ItemStack saw, ItemStack disc) {
+        if (disc.isEmpty()) saw.removeSubNbt("Disc");
+        else saw.setSubNbt("Disc", disc.writeNbt(new NbtCompound()));
+    }
     /** Номер вставленного диска или -1. */
     public static int inserted(ItemStack saw) {
-        if (saw.getSubNbt("Disc") == null) return -1;
-        return discIndex(ItemStack.fromNbt(saw.getSubNbt("Disc")).getItem());
+        return discIndex(saw.getSubNbt("Disc"));
     }
 
     public static final EntityType<FxEntity> FX = Registry.register(Registry.ENTITY_TYPE, new Identifier("discman", "fx"),
@@ -83,6 +105,7 @@ public class Discman implements ModInitializer {
             Registry.register(Registry.ITEM, new Identifier("discman", "disc_" + DISCS[i]), DISC_ITEMS[i]);
         }
         Registry.register(Registry.ITEM, new Identifier("discman", "discman_butcher"), ITEM);
+        DiscArmor.register();
         HANDLER = ScreenHandlerRegistry.registerSimple(new Identifier("discman", "disc"), DiscHandler::new);
         ServerPlayNetworking.registerGlobalReceiver(SAW, (server, player, handler, buf, sender) ->
                 server.execute(() -> saw(player)));

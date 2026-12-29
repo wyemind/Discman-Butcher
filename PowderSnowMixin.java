@@ -1,6 +1,6 @@
 package discman.mixin;
 
-import discman.Skills;
+import discman.DiscArmor;
 import discman.Skills2;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class PowderSnowMixin {
     @Inject(method = "slowMovement", at = @At("HEAD"), cancellable = true)
     private void discman$snow(BlockState state, Vec3d multiplier, CallbackInfo ci) {
-        if ((Object) this instanceof PlayerEntity p && state.isOf(Blocks.POWDER_SNOW) && Skills.disc(p) == Skills2.DIAMOND)
+        if ((Object) this instanceof PlayerEntity p && state.isOf(Blocks.POWDER_SNOW) && DiscArmor.hasPassive(p, Skills2.DIAMOND))
             ci.cancel();
     }
 }

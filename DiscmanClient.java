@@ -1,6 +1,7 @@
 package discman.client;
 
 import discman.Discman;
+import discman.DiscArmor;
 import discman.SawAudio;
 import discman.SawCombo;
 import net.fabricmc.api.ClientModInitializer;
@@ -30,6 +31,8 @@ public class DiscmanClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ScreenRegistry.register(Discman.HANDLER, DiscScreen::new);
+        ScreenRegistry.register(DiscArmor.HANDLER, ArmorDiscScreen::new);
+        DiscArmorRenderer.register();
         HudRenderCallback.EVENT.register(RhythmHud::render);
         WorldRenderEvents.START.register(context -> {
             DiscPlayer.updateVisuals();
@@ -57,6 +60,11 @@ public class DiscmanClient implements ClientModInitializer {
             if (type == SawAudio.CONTROL) {
                 int disc = buf.readVarInt();
                 client.execute(() -> DiscPlayer.control(id, disc));
+                return;
+            }
+            if (type == SawAudio.DISC_CHANGED) {
+                int disc = buf.readVarInt();
+                client.execute(() -> DiscPlayer.discChanged(id, disc));
                 return;
             }
             if (type == SawAudio.POSITION) {
@@ -96,11 +104,19 @@ public class DiscmanClient implements ClientModInitializer {
         });
         KeyBinding next = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.discman.track",
                 InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_M, "category.discman"));
+        KeyBinding armor = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.discman.armor",
+                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_R, "category.discman"));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             DiscPlayer.tick(client);
             ComboDisplay.tick(client);
             boolean holding = client.player != null && client.player.getMainHandStack().isOf(Discman.ITEM);
             while (next.wasPressed()) if (holding && DiscPlayer.controls(client.player.getMainHandStack())) DiscPlayer.nextTrack();
+            while (armor.wasPressed()) {
+                if (client.player == null || client.currentScreen != null || !ClientPlayNetworking.canSend(DiscArmor.CONTROL)) continue;
+                var packet = PacketByteBufs.create();
+                packet.writeBoolean(client.options.sneakKey.isPressed());
+                ClientPlayNetworking.send(DiscArmor.CONTROL, packet);
+            }
             if (holding && client.currentScreen == null && client.options.attackKey.isPressed()) {
                 if (client.player.age % 5 == 0) ClientPlayNetworking.send(Discman.SAW, PacketByteBufs.create());
             }

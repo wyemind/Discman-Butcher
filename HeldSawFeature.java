@@ -23,7 +23,7 @@ public class HeldSawFeature extends FeatureRenderer<AbstractClientPlayerEntity, 
                        float limbDistance, float tickDelta, float progress, float headYaw, float headPitch) {
         if (p.isInvisible()) return;
         // ледяная корочка под ногами на воде (только картинка, без хитбокса)
-        if (discman.Skills.disc(p) == discman.Skills2.DIAMOND && p.world.getFluidState(
+        if (discman.DiscArmor.hasPassive(p, discman.Skills2.DIAMOND) && p.world.getFluidState(
                 new net.minecraft.util.math.BlockPos(p.getX(), p.getY() - 0.1, p.getZ()))
                 .isIn(net.minecraft.tag.FluidTags.WATER)) {
             Paint ice = new Paint(m, v);

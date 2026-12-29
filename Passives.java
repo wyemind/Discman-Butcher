@@ -1,7 +1,7 @@
 package discman.client;
 
 import discman.GolemEntity;
-import discman.Skills;
+import discman.DiscArmor;
 import discman.Skills2;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -16,19 +16,19 @@ final class Passives {
     static void tick(MinecraftClient c) {
         ClientPlayerEntity p = c.player;
         if (p == null || c.world == null) return;
-        int disc = Skills.disc(p);
+        boolean water = DiscArmor.hasPassive(p, Skills2.DIAMOND);
+        boolean lava = DiscArmor.hasPassive(p, Skills2.NETHERITE);
         boolean jump = c.options.jumpKey.isPressed();
         boolean fresh = jump && !wasJump;
         wasJump = jump;
-        if (disc != Skills2.DIAMOND && disc != Skills2.NETHERITE || p.hasVehicle() || p.getAbilities().flying) return;
+        if ((!water && !lava) || p.hasVehicle() || p.getAbilities().flying || p.isSpectator() || !p.isAlive()) return;
 
         Vec3d v = p.getVelocity();
-        boolean water = disc == Skills2.DIAMOND;
         // ищем поверхность нужной жидкости у ног или чуть ниже
         for (double offset : new double[]{0.05, -0.2}) {
             BlockPos at = new BlockPos(p.getX(), p.getY() + offset, p.getZ());
             var fluid = c.world.getFluidState(at);
-            if (p.isSneaking() || !fluid.isIn(water ? FluidTags.WATER : FluidTags.LAVA)) continue;
+            if (p.isSneaking() || !(water && fluid.isIn(FluidTags.WATER) || lava && fluid.isIn(FluidTags.LAVA))) continue;
             if (!c.world.getFluidState(at.up()).isEmpty()) continue;
             double surface = at.getY() + fluid.getHeight(c.world, at) + 0.002;
             if (p.getY() > surface + 0.05 || v.y > 0.05) continue;
@@ -40,12 +40,12 @@ final class Passives {
             return;
         }
         // незерит: если всё же провалился в лаву, всплываем наверх
-        if (!water && p.isInLava() && !p.isSneaking()) {
+        if (lava && p.isInLava() && !p.isSneaking()) {
             p.setVelocity(v.x, 0.28, v.z);
             return;
         }
         if (p.isOnGround()) used = false;
-        else if (fresh && disc == Skills2.NETHERITE && !used && !p.isTouchingWater() && !p.isFallFlying()) {
+        else if (fresh && lava && !used && !p.isTouchingWater() && !p.isFallFlying()) {
             used = true; // второй прыжок в воздухе
             p.setVelocity(v.x, 0.6, v.z);
             DiscmanClient.send(6);
