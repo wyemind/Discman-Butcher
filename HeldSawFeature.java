@@ -32,6 +32,8 @@ public class HeldSawFeature extends FeatureRenderer<AbstractClientPlayerEntity, 
             ice.box(-0.5, 1.52, -0.45, 0.5, 0.04, 0.6, 0xE8FAFF);
         }
         if (!p.getMainHandStack().isOf(Discman.ITEM)) return;
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (p != client.player || !client.options.getPerspective().isFirstPerson()) ComboAura.render(m, v, p);
         m.push();
         getContextModel().body.rotate(m);
         int shot = CineCamera.shotOf(p);
@@ -46,11 +48,19 @@ public class HeldSawFeature extends FeatureRenderer<AbstractClientPlayerEntity, 
             m.pop();
             return;
         }
-        float s = (float) Math.sin(p.getHandSwingProgress(tickDelta) * Math.PI);
-        m.translate(-0.22 + s * 0.1, 0.62 - s * 0.28, -0.52 - s * 0.22);
-        m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(90));
-        m.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(180));
-        m.scale(1.45f, 1.45f, 1.45f);
+        if (shot == 0) {
+            getContextModel().rightArm.rotate(m);
+            m.translate(.01, .59, -.035);
+            m.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(45));
+            m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(99));
+            m.multiply(Vec3f.POSITIVE_Z.getDegreesQuaternion(-12));
+            m.scale(1.32f, 1.32f, 1.32f);
+        } else {
+            m.translate(-.22, .62, -.52);
+            m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(90));
+            m.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(180));
+            m.scale(1.45f, 1.45f, 1.45f);
+        }
         MinecraftClient.getInstance().getItemRenderer().renderItem(p, p.getMainHandStack(),
                 ModelTransformation.Mode.NONE, false, m, v, p.world, light, OverlayTexture.DEFAULT_UV, p.getId());
         m.pop();

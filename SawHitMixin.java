@@ -1,0 +1,25 @@
+package discman.mixin;
+
+import discman.Discman;
+import discman.SawCombo;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.server.network.ServerPlayerEntity;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Redirect;
+
+@Mixin(PlayerEntity.class)
+public abstract class SawHitMixin {
+    @Redirect(method = "attack", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/entity/Entity;damage(Lnet/minecraft/entity/damage/DamageSource;F)Z"))
+    private boolean discman$scoreHit(Entity target, DamageSource source, float amount) {
+        boolean hit = target.damage(source, amount);
+        if (hit && target instanceof LivingEntity && !(target instanceof discman.FxEntity)
+                && (Object) this instanceof ServerPlayerEntity player && player.getMainHandStack().isOf(Discman.ITEM))
+            SawCombo.hit(player, target);
+        return hit;
+    }
+}

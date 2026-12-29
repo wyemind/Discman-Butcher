@@ -86,6 +86,7 @@ public class Discman implements ModInitializer {
         FabricDefaultAttributeRegistry.register(FX, FxEntity.attributes());
         FabricDefaultAttributeRegistry.register(GOLEM, GolemEntity.attributes());
         Skills.register();
+        SawCombo.register();
         for (int i = 0; i < DISCS.length; i++) {
             DISC_ITEMS[i] = new Item(new Item.Settings().group(ItemGroup.MISC).maxCount(1));
             Registry.register(Registry.ITEM, new Identifier("discman", "disc_" + DISCS[i]), DISC_ITEMS[i]);
@@ -147,7 +148,10 @@ public class Discman implements ModInitializer {
                 x -> x != p && x.isAlive() && !(x instanceof FxEntity))) {
             Vec3d to = e.getBoundingBox().getCenter().subtract(eye);
             if (to.length() > 4 || to.normalize().dotProduct(look) < 0.6 || !p.canSee(e)) continue;
-            if (e.damage(DamageSource.player(p), 6 * Skills.boost(p))) Skills.sawEffect(p, e);
+            if (e.damage(DamageSource.player(p), 6 * Skills.boost(p))) {
+                SawCombo.hit(p, e);
+                Skills.sawEffect(p, e);
+            }
         }
         p.world.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BLOCK_GRINDSTONE_USE,
                 p.getSoundCategory(), 0.7f, 1.6f);

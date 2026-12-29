@@ -38,7 +38,8 @@ public final class DiscmanRenderer implements BuiltinItemRendererRegistry.Dynami
         float time = (Util.getMeasuringTimeMs() % 1000000L) / 1000f;
         boolean cutting = MinecraftClient.getInstance().options.attackKey.isPressed();
         float pulse = DiscPlayer.pulse;
-        int neon = cutting ? hsv(time * 1.7f, 0.95f, 1f) : playing ? hsv(DiscPlayer.hue, 0.95f, 0.65f + 0.35f * pulse) : CRIMSON;
+        int neon = playing ? hsv(DiscPlayer.visualHue(), .95f, .65f + .35f * pulse)
+                : cutting ? hsv(DiscPlayer.visualHue(), .95f, 1f) : CRIMSON;
 
         m.push();
         m.translate(0.5, 0.5, 0.5);

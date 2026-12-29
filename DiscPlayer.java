@@ -34,13 +34,18 @@ public final class DiscPlayer {
     // то, что читает рендер пилы
     public static volatile float hue = 0.96f, pulse = 0;
     public static volatile long changedAt = 0;
-
+    private static final float[] bands = new float[RhythmMeter.BANDS];
+    private static float[] targetBands = bands.clone();
+    private static long visualTime;
+    private static float colorPhase = .96f;
     private record Beat(long frame, float hue) {}
+    private record Spectrum(long frame, float[] levels) {}
 
     private static final class Playback extends Thread {
         final byte[] mp3;
         final float base;
         final ConcurrentLinkedQueue<Beat> beats = new ConcurrentLinkedQueue<>();
+        final ConcurrentLinkedQueue<Spectrum> spectra = new ConcurrentLinkedQueue<>();
         volatile boolean stop, paused, finished;
         volatile float volume = 0;
         volatile SourceDataLine line;
@@ -62,9 +67,8 @@ public final class DiscPlayer {
             try {
                 Bitstream stream = new Bitstream(new ByteArrayInputStream(mp3));
                 Decoder decoder = new Decoder();
-                double[] history = new double[43];
-                int count = 0;
-                long written = 0, lastBeat = -100000;
+                RhythmMeter meter = null;
+                long written = 0;
                 float shift = 0;
                 Header header;
                 while (!stop && (header = stream.readFrame()) != null) {
@@ -77,26 +81,16 @@ public final class DiscPlayer {
                         opened.open(format, rate * channels * 2 / 5);
                         opened.start();
                         line = opened;
-                    }
-                    // бит по громкости, цвет по звучанию
-                    double energy = 0;
-                    int crossings = 0;
-                    for (int i = 0; i < length; i += channels) {
-                        double s = data[i] / 32768.0;
-                        energy += s * s;
-                        if (i >= channels && (data[i] >= 0) != (data[i - channels] >= 0)) crossings++;
+                        meter = new RhythmMeter(rate);
                     }
                     int frames = length / channels;
-                    energy = Math.sqrt(energy / Math.max(1, frames));
-                    double average = 0;
-                    for (double h : history) average += h;
-                    average /= history.length;
-                    history[count++ % history.length] = energy;
-                    if (energy > average * 1.3 && energy > 0.04 && written - lastBeat > rate / 5) {
-                        float brightness = Math.min(1f, crossings / (float) Math.max(1, frames) * 8);
-                        shift = (shift + 0.07f) % 0.2f;
-                        beats.add(new Beat(written, (base + brightness * 0.2f + shift) % 1f));
-                        lastBeat = written;
+                    if (this == current) {
+                        RhythmMeter.Reading reading = meter.read(data, length, channels, written);
+                        spectra.add(new Spectrum(written, reading.bands()));
+                        if (reading.beat()) {
+                            shift = (shift + .074f) % 1;
+                            beats.add(new Beat(written, (base + shift) % 1));
+                        }
                     }
                     byte[] bytes = new byte[length * 2];
                     for (int i = 0; i < length; i++) {
@@ -167,6 +161,8 @@ public final class DiscPlayer {
             return;
         }
         hue = hueOf(disc);
+        colorPhase = hue;
+        Arrays.fill(targetBands, 0);
         current = new Playback(bytes, hue);
         current.start();
         changedAt = Util.getMeasuringTimeMs();
@@ -189,6 +185,7 @@ public final class DiscPlayer {
         Playback p = current;
         current = null;
         upload = null;
+        Arrays.fill(targetBands, 0);
         if (p == null) return;
         p.halt();
         if (MinecraftClient.getInstance().player != null && ClientPlayNetworking.canSend(Discman.AUDIO_UP)) {
@@ -208,6 +205,51 @@ public final class DiscPlayer {
     }
     public static void nextTrack() { track++; play(); }
     public static boolean playing() { return current != null; }
+    static int bandCount() { return bands.length; }
+    static float band(int index) { return bands[index]; }
+    public static float visualHue() { return colorPhase; }
+
+    static long nextBeatDelay() {
+        Playback p = current;
+        if (p == null || p.line == null || p.paused) return -1;
+        long frame = p.line.getLongFramePosition();
+        for (Beat beat : p.beats) {
+            if (beat.frame() >= frame)
+                return Math.round((beat.frame() - frame) * 1000 / (double) p.line.getFormat().getFrameRate());
+        }
+        return -1;
+    }
+
+    static void updateVisuals() {
+        long now = Util.getMeasuringTimeMs();
+        float delta = Math.min(70, now - visualTime);
+        if (delta <= 0) return;
+        visualTime = now;
+        if (MinecraftClient.getInstance().isPaused()) return;
+        pulse *= (float) Math.exp(-delta / 155);
+        Playback p = current;
+        if (p != null && p.line != null) {
+            long frame = p.line.getLongFramePosition();
+            Spectrum reading;
+            while ((reading = p.spectra.peek()) != null && reading.frame() <= frame) {
+                targetBands = p.spectra.poll().levels();
+            }
+            Beat beat;
+            while ((beat = p.beats.peek()) != null && beat.frame() <= frame) {
+                hue = p.beats.poll().hue();
+                pulse = 1;
+            }
+        }
+        for (int i = 0; i < bands.length; i++) {
+            float speed = targetBands[i] > bands[i] ? 42 : 180;
+            bands[i] += (targetBands[i] - bands[i]) * (1 - (float) Math.exp(-delta / speed));
+        }
+        float target = playing() ? hue : (now % 9000L) / 9000f;
+        float advance = target - colorPhase + .5f;
+        advance -= (float) Math.floor(advance);
+        colorPhase += (advance - .5f) * (1 - (float) Math.exp(-delta / 92));
+        colorPhase -= (float) Math.floor(colorPhase);
+    }
 
     /** Пакет с чужой музыкой. */
     public static void receive(int type, UUID from, int length, byte[] data) {
@@ -234,7 +276,6 @@ public final class DiscPlayer {
     }
 
     public static void tick(MinecraftClient c) {
-        pulse *= 0.8f;
         if (c.player == null || c.world == null) {
             stop();
             REMOTE.values().forEach(Playback::halt);
@@ -281,14 +322,7 @@ public final class DiscPlayer {
         if (p == null) return;
         p.paused = c.isPaused();
         p.volume = volume;
-        SourceDataLine line = p.line;
-        if (line != null) {
-            long now = line.getLongFramePosition();
-            while (!p.beats.isEmpty() && p.beats.peek().frame() <= now) {
-                hue = p.beats.poll().hue();
-                pulse = 1;
-            }
-        }
         if (p.finished) nextTrack();
+        else if (!p.isAlive()) stop();
     }
 }

@@ -2,6 +2,7 @@ package discman.mixin;
 
 import discman.Discman;
 import discman.client.DiscPlayer;
+import discman.client.SawMotion;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.render.OverlayTexture;
@@ -15,7 +16,6 @@ import net.minecraft.util.Util;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3f;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -23,9 +23,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Свой вид от первого лица: пила снизу справа, клинком вперёд. */
 @Mixin(HeldItemRenderer.class)
 public class FirstPersonSawMixin {
-    @Unique private float discman$attack;
-    @Unique private long discman$last;
-
     @Inject(method = "renderFirstPersonItem", at = @At("HEAD"), cancellable = true)
     private void discman$saw(AbstractClientPlayerEntity p, float tickDelta, float pitch, Hand hand, float swing,
                              ItemStack item, float equip, MatrixStack m, VertexConsumerProvider v, int light,
@@ -33,22 +30,17 @@ public class FirstPersonSawMixin {
         if (hand != Hand.MAIN_HAND || !item.isOf(Discman.ITEM)) return;
         ci.cancel();
         long now = Util.getMeasuringTimeMs();
-        float step = Math.min(1, (now - discman$last) / 120f);
-        discman$last = now;
-        boolean cutting = MinecraftClient.getInstance().options.attackKey.isPressed();
-        discman$attack += ((cutting ? 1 : 0) - discman$attack) * step; // плавный выпад и возврат
-        float a = discman$attack, t = now / 1000f;
+        SawMotion.Pose pose = SawMotion.firstPerson(SawMotion.local(now));
         float change = MathHelper.clamp((now - DiscPlayer.changedAt) / 700f, 0, 1);
         float tilt = MathHelper.sin(change * (float) Math.PI); // наклон при смене песни
 
+        SawMotion.trail(m, v, now, equip);
         m.push();
-        m.translate(0.46 - 0.2 * a - 0.08 * tilt + MathHelper.sin(t * 90) * 0.008 * a,
-                -0.43 - equip * 0.6 + 0.04 * a + MathHelper.sin(t * 77) * 0.008 * a,
-                -0.82 - 0.2 * a);
-        m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(101 + 8 * a));
-        m.multiply(Vec3f.POSITIVE_Z.getDegreesQuaternion(21 - 10 * a + MathHelper.sin(t * 9) * 10 * a));
-        m.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(-10 * a - 45 * tilt)); // поворот диском к себе
-        m.scale(0.82f, 0.82f, 0.82f);
+        m.translate(pose.x() - .08 * tilt, pose.y() - equip * .6, pose.z());
+        m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(pose.yaw()));
+        m.multiply(Vec3f.POSITIVE_Z.getDegreesQuaternion(pose.roll()));
+        m.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(pose.pitch() - 45 * tilt));
+        m.scale(.84f, .84f, .84f);
         MinecraftClient.getInstance().getItemRenderer().renderItem(p, item, ModelTransformation.Mode.NONE, false,
                 m, v, p.world, light, OverlayTexture.DEFAULT_UV, p.getId());
         m.pop();
