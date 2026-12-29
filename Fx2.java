@@ -80,7 +80,6 @@ final class Fx2 {
             }
             for (int i = 0; i < 100; i++) p.ball(new Vec3d(r.nextGaussian() * 11, (t * 0.14 + i * 0.6) % 16, r.nextGaussian() * 11),
                     0.06, 0.09, 0.06, i % 2 == 0 ? 0xFF8A20 : 0xFFD040, 230, true);
-            Vec3d f = Vec3d.ZERO; // Сервер ставит сцену в точку попадания.
             for (int lane = 0; lane < 5; lane++) {
                 double direction = lane * Math.PI * 0.4;
                 Vec3d radial = new Vec3d(Math.cos(direction), 0, Math.sin(direction));
@@ -99,18 +98,6 @@ final class Fx2 {
             if (t < SolarDive.IMPACT) {
                 Vec3d center = SolarDive.sun(Vec3d.ZERO, e.aimYaw(), t);
                 HeatEffects.sun(p, center, camera, e.aimYaw(), t);
-            } else {
-                double k = t - SolarDive.IMPACT, d = Math.min(13, 0.6 + k * 0.75), fade = Math.max(0.05, 1 - k / 45);
-                p.ring(f.add(0, 0.16, 0), 1 + k * 0.72, 0.45 * fade, 0, 0, 0xFFF2AA, (int) (250 * fade));
-                p.halo(f.add(0, 2, 0), d * 1.25, 0xFF7520, (int) (120 * fade));
-                p.ball(f, d * 0.8, d * 0.6, d * 0.8, 0xFFD840, (int) (200 * fade), true);
-                p.ball(f, d, d * 0.45, d, 0xFF5A00, (int) (150 * fade), true);
-                p.ring(f.add(0, 0.6, 0), d, 0.5 * fade, 0, 0, 0xFFB020, 240);
-                for (int i = 0; i < 16; i++) {
-                    double a = i * Math.PI / 8;
-                    Vec3d c = f.add(Math.cos(a) * d * 0.8, 0, Math.sin(a) * d * 0.8);
-                    p.tube(c, c.add(0, 4 * fade, 0), 0.6 * fade, 0, 6, 0xFF7A10, 230, true);
-                }
             }
         }
     }

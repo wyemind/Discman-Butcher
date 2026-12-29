@@ -269,8 +269,6 @@ public final class Skills2 {
                             foe.setOnFireFor(5);
                         }
                     }
-                    Skills.particles(w, ParticleTypes.EXPLOSION_EMITTER, c.foeStart, 2, 1.7);
-                    Skills.particles(w, ParticleTypes.FLAME, c.foeStart.add(0, 1.4, 0), 90, 2.4);
                     w.playSound(null, c.foeStart.x, c.foeStart.y, c.foeStart.z,
                             SoundEvents.ENTITY_GENERIC_EXPLODE, p.getSoundCategory(), 3, 0.48f);
                 }

@@ -76,6 +76,7 @@ public class Discman implements ModInitializer {
         FabricDefaultAttributeRegistry.register(FX, FxEntity.attributes());
         FabricDefaultAttributeRegistry.register(GOLEM, GolemEntity.attributes());
         Skills.register();
+        GoldStatue.register();
         SawCombo.register();
         for (int i = 0; i < DISCS.length; i++) {
             DISC_ITEMS[i] = new Item(new Item.Settings().group(ItemGroup.MISC).maxCount(1));
@@ -89,7 +90,7 @@ public class Discman implements ModInitializer {
     }
 
     private static void saw(ServerPlayerEntity p) {
-        if (!p.getMainHandStack().isOf(ITEM) || p.isSpectator()) return;
+        if (!p.getMainHandStack().isOf(ITEM) || p.isSpectator() || GoldStatue.active(p)) return;
         if (Skills.bigBeam(p)) return;
         Vec3d eye = p.getEyePos(), look = p.getRotationVector();
         for (LivingEntity e : p.getWorld().getEntitiesByClass(LivingEntity.class, p.getBoundingBox().expand(4),

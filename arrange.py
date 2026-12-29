@@ -1,5 +1,5 @@
 # Раскладывает файлы по папкам проекта и создаёт ресурсы
-import glob, json, os, re, struct, zlib
+import glob, json, math, os, re, struct, zlib
 
 def put(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -14,17 +14,45 @@ A = R + "assets/discman/"
 put(R + "fabric.mod.json", open("fabric.mod.json", "rb").read())
 put(R + "discman.mixins.json", json.dumps({"required": True, "package": "discman.mixin", "compatibilityLevel": "JAVA_17",
     "client": ["SawPoseMixin", "FirstPersonSawMixin", "RhythmHotbarMixin", "RhythmInventoryMixin", "CineCameraMixin",
-               "CineFovMixin", "CineSkyMixin", "CineFogMixin", "HideMixin"],
-    "mixins": ["PowderSnowMixin", "MagmaCollisionMixin", "SawHitMixin"], "injectors": {"defaultRequire": 1}}))
+               "CineFovMixin", "CineSkyMixin", "CineFogMixin", "HideMixin", "StatueRenderMixin"],
+    "mixins": ["PowderSnowMixin", "MagmaCollisionMixin", "SawHitMixin", "GoldStatueMixin",
+               "StatueMovementMixin", "StatueAiMixin"], "injectors": {"defaultRequire": 1}}))
 NAMES = {"amethyst": "Аметистовый", "diamond": "Алмазный", "copper": "Медный", "gold": "Золотой",
          "netherite": "Незеритовый", "lapis": "Лазуритовый", "emerald": "Изумрудный"}
 lang = {"item.discman.discman_butcher": "Discman Butcher", "key.discman.track": "Discman: следующая песня",
         "category.discman": "Discman", "key.discman.skill": "Discman: приём", "key.discman.ult": "Discman: ульта", "key.discman.skill2": "Discman: приём 2", "key.discman.golemjump": "Discman: прыжок голема"}
 lang.update({f"item.discman.disc_{k}": v + " диск" for k, v in NAMES.items()})
+lang["effect.discman.gold_statue"] = "Позолота Мидаса"
 put(A + "lang/ru_ru.json", json.dumps(lang, ensure_ascii=False))
 
 def chunk(kind, data):
     return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+def effect_texture(name, width, height, paint):
+    rows = bytearray()
+    for y in range(height):
+        rows.append(0)
+        for x in range(width):
+            rows.extend(paint(x / (width - 1), y / (height - 1)))
+    header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    target = A + "textures/effect/" + name + ".png"
+    put(target, b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+        + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+    put(target + ".mcmeta", json.dumps({"texture": {"blur": True, "clamp": True}}))
+
+def statue_gold(u, v):
+    shine = .74 + .20 * math.sin((u * 1.7 + v) * math.tau) ** 2 + .06 * math.sin(u * 15 + v * 49)
+    return (min(255, int(255 * shine)), int(190 * shine + 21), int(52 * shine + 7), 255)
+
+def water_crest(u, v):
+    ripple = .48 + .28 * math.sin(50 * u + 19 * v + 1.5 * math.sin(u * 34 - v * 7))
+    crest = math.exp(-((v - .13 - .057 * math.sin(u * 20)) / .12) ** 2)
+    light = min(1, crest * .86 + ripple * .44)
+    return (int(27 + 204 * light), int(95 + 154 * light), int(205 + 50 * light),
+            int(235 * (1 - v) ** .68 * (.53 + .47 * light)))
+
+effect_texture("statue_gold", 32, 32, statue_gold)
+effect_texture("water_crest", 96, 48, water_crest)
 put(A + "textures/item/white.png", b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 16, 16, 8, 6, 0, 0, 0))
     + chunk(b"IDAT", zlib.compress((b"\0" + b"\xff" * 64) * 16)) + chunk(b"IEND", b""))
 

@@ -135,6 +135,7 @@ public final class Skills {
     }
 
     private static void use(ServerPlayerEntity p, int key) {
+        if (GoldStatue.active(p)) return;
         int disc = disc(p);
         if (p.getVehicle() instanceof GolemEntity golem) { golem.command(key); return; }
         if (key == 6 && disc == Skills2.NETHERITE) {
@@ -147,7 +148,14 @@ public final class Skills {
         else if (disc == COPPER && key == 2) { if (ready(p, "orb", 500)) start(p, FxEntity.COPPER, null, CopperRicochet.DURATION); }
         else if (disc == AMETHYST && key == 1) { if (ready(p, "laser", 200)) start(p, FxEntity.BEAM, null, 0); }
         else if (disc == AMETHYST && key == 2) { if (ready(p, "spectrum", 700 + 300)) start(p, FxEntity.AMETHYST, null, 100); }
-        else if (disc == GOLD && key == 2) {
+        else if (disc == GOLD && key == 1) {
+            LivingEntity target = aimed(p, 14, .94, true);
+            if (target == null) say(p, "Наведи прицел на врага");
+            else if (ready(p, "gold_statue", GoldStatue.COOLDOWN)) {
+                GoldStatue.apply(target);
+                sound(p, SoundEvents.BLOCK_BELL_USE, 1.25f);
+            }
+        } else if (disc == GOLD && key == 2) {
             LivingEntity target = aimed(p);
             if (target == null) say(p, "Наведи прицел на врага");
             else if (ready(p, "fist", 900)) start(p, FxEntity.GOLD, target, 220);
@@ -314,11 +322,18 @@ public final class Skills {
             if (e.getBoundingBox().expand(width).raycast(from, to).isPresent()) hit(p, e, damage);
     }
     static LivingEntity aimed(ServerPlayerEntity p) {
+        return aimed(p, 32, .96, false);
+    }
+
+    private static LivingEntity aimed(ServerPlayerEntity p, double distance, double minimumDot, boolean hostileToCaster) {
         Vec3d eye = p.getEyePos(), look = p.getRotationVector();
         LivingEntity best = null;
-        double score = 0.96;
-        for (LivingEntity e : targets(p, p.getBoundingBox().expand(32))) {
-            double dot = e.getBoundingBox().getCenter().subtract(eye).normalize().dotProduct(look);
+        double score = minimumDot;
+        for (LivingEntity e : targets(p, p.getBoundingBox().expand(distance))) {
+            Vec3d offset = e.getBoundingBox().getCenter().subtract(eye);
+            if (hostileToCaster && (offset.lengthSquared() > distance * distance || e.isSpectator() || p.isTeammate(e)
+                    || e instanceof PlayerEntity player && (player.isCreative() || !p.shouldDamagePlayer(player)))) continue;
+            double dot = offset.normalize().dotProduct(look);
             if (dot > score && p.canSee(e)) { score = dot; best = e; }
         }
         return best;

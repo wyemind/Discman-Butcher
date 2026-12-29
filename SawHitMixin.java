@@ -1,6 +1,7 @@
 package discman.mixin;
 
 import discman.Discman;
+import discman.GoldStatue;
 import discman.SawCombo;
 import discman.Skills;
 import net.minecraft.entity.Entity;
@@ -16,6 +17,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(PlayerEntity.class)
 public abstract class SawHitMixin {
+    @Inject(method = "attack", at = @At("HEAD"), cancellable = true)
+    private void discman$gildedAttack(Entity target, CallbackInfo info) {
+        if (GoldStatue.active((PlayerEntity) (Object) this)) info.cancel();
+    }
+
     @Inject(method = "spawnSweepAttackParticles", at = @At("HEAD"), cancellable = true)
     private void discman$useDiscTrail(CallbackInfo info) {
         PlayerEntity player = (PlayerEntity) (Object) this;
