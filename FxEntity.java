@@ -24,7 +24,7 @@ public class FxEntity extends MobEntity implements IAnimatable {
     public static final int BOLT = 1, ORB = 2, BEAM = 3, BIG_BEAM = 4, COPPER = 5, AMETHYST = 6, GOLD = 7,
             SLASH = 8, SHARD = 9, ICEWAVE = 10, CREEPER = 11, PUDDLE = 12, MAGMA = 13, BREATH = 14,
             EMERALD_STAGE = 15, LAPIS_STAGE = 16, DIAMOND_STAGE = 17, NETHER_STAGE = 18, MAGMA_TRAIL = 19,
-            MIDAS_HAND = 20, SOLAR_IMPACT = 21, COPPER_DASH = 22, DASH_STRIKE = 23, COPPER_CONTACT = 24, COPPER_FINISH = 25,
+            MIDAS_HAND = 20, COPPER_DASH = 22, DASH_STRIKE = 23, COPPER_CONTACT = 24, COPPER_FINISH = 25,
             COPPER_WAKE = 26, DISC_FINISH = 27;
     public float damage;
     public net.minecraft.entity.LivingEntity homing;

@@ -1,15 +1,22 @@
 package discman.client;
 
 import discman.FxEntity;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
 
 final class StageFloor {
+    private static final Identifier AMETHYST_VEIL = new Identifier("discman", "textures/effect/amethyst_veil.png");
+
     private StageFloor() {}
 
     static void render(Paint p, int kind) {
         switch (kind) {
             case FxEntity.COPPER -> surface(p, 0x233640, 0x536D76, 0x789BA8, 24, 2.4, 17);
-            case FxEntity.AMETHYST -> surface(p, 0x211C39, 0x59446E, 0x8B6AA3, 25, 2.5, 28);
+            case FxEntity.AMETHYST -> {
+                double height = .027;
+                p.textureQuad(AMETHYST_VEIL, true, new Vec3d(-25, height, -25), new Vec3d(-25, height, 25),
+                        new Vec3d(25, height, 25), new Vec3d(25, height, -25), 0, 0, 1, 1, 0xFFFFFF, 255);
+            }
             case FxEntity.GOLD -> surface(p, 0x946753, 0xDEA980, 0xF5CE9E, 27, 3.0, 29);
             case FxEntity.EMERALD_STAGE -> surface(p, 0x293F38, 0x647D63, 0xA1B086, 25, 2.5, 54);
             default -> { }

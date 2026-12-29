@@ -259,8 +259,6 @@ public final class Skills2 {
                 if (t == SolarDive.DIVE) Skills.sound(p, SoundEvents.ENTITY_BLAZE_SHOOT, 0.58f);
                 if (t == SolarDive.JUMP) Skills.sound(p, SoundEvents.ITEM_FIRECHARGE_USE, 1.25f);
                 if (t == SolarDive.IMPACT) {
-                    c.prop = Skills.fx(p, FxEntity.SOLAR_IMPACT, c.foeStart, -1, SolarDive.END - SolarDive.IMPACT);
-                    c.prop.aim(c.yaw, 0, 0);
                     finish(p, c.target, 220);
                     for (LivingEntity foe : Skills.targets(p, new Box(c.foeStart, c.foeStart).expand(7))) {
                         if (foe != c.target && foe.squaredDistanceTo(c.foeStart) < 49

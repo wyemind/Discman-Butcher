@@ -98,6 +98,8 @@ final class Fx2 {
             if (t < SolarDive.IMPACT) {
                 Vec3d center = SolarDive.sun(Vec3d.ZERO, e.aimYaw(), t);
                 HeatEffects.sun(p, center, camera, e.aimYaw(), t);
+            } else {
+                ReworkedEffects.solarImpact(p, camera, t - SolarDive.IMPACT);
             }
         }
     }

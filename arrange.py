@@ -63,9 +63,18 @@ def water_crest(u, v):
     return (int(27 + 204 * light), int(95 + 154 * light), int(205 + 50 * light),
             int(235 * (1 - v) ** .68 * (.53 + .47 * light)))
 
+def amethyst_veil(u, v):
+    x, y = 2 * u - 1, 2 * v - 1
+    radius = math.hypot(x, y)
+    edge = min(1, max(0, (1 - radius) / .32))
+    haze = .5 + .32 * math.sin(7 * x - 5 * y + 1.8 * math.sin(y * 6)) + .18 * math.cos(8 * y + x * 9)
+    light = .12 + .45 * haze + .24 * math.exp(-((radius - .45) / .18) ** 2)
+    return (int(26 + 64 * light), int(18 + 39 * light), int(49 + 104 * light), int(250 * edge ** 1.5))
+
 effect_texture("effect/statue_gold", 32, 32, statue_gold)
 effect_texture("mob_effect/gold_statue", 18, 18, statue_icon)
 effect_texture("effect/water_crest", 96, 48, water_crest)
+effect_texture("effect/amethyst_veil", 160, 160, amethyst_veil)
 put(A + "textures/item/white.png", b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 16, 16, 8, 6, 0, 0, 0))
     + chunk(b"IDAT", zlib.compress((b"\0" + b"\xff" * 64) * 16)) + chunk(b"IEND", b""))
 
