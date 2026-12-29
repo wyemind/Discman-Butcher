@@ -5,6 +5,7 @@ import net.minecraft.util.math.Vec3d;
 
 final class ReworkedEffects {
     private static final Identifier WATER = new Identifier("discman", "textures/effect/water_crest.png");
+    private static final Identifier PLASMA = new Identifier("discman", "textures/effect/solar_plasma.png");
     private static final Vec3d UP = new Vec3d(0, 1, 0);
 
     private ReworkedEffects() {}
@@ -63,11 +64,17 @@ final class ReworkedEffects {
     }
 
     static void solarImpact(Paint p, Vec3d camera, float age) {
-        double flash = Math.exp(-age * .30);
+        double flash = Math.exp(-age * .15);
         double fade = clamp(1 - age / 42);
         if (fade <= 0) return;
-        AbilityLight.disc(p, new Vec3d(0, 2.2, 0), camera, 1.2 + age * .22, 0xFFB756, (int) (246 * flash));
-        AbilityLight.disc(p, new Vec3d(0, 1.0, 0), camera, 4.0 + age * .17, 0xFF4A18, (int) (115 * fade * fade));
+        Vec3d center = new Vec3d(0, 3.2 + age * .025, 0);
+        Vec3d normal = camera.subtract(center).normalize();
+        Vec3d right = UP.crossProduct(normal).normalize().multiply(4.0 + age * .18);
+        if (right.lengthSquared() < .001) right = new Vec3d(4.0 + age * .18, 0, 0);
+        Vec3d up = normal.crossProduct(right).multiply(.83);
+        p.textureQuad(PLASMA, true, center.subtract(right).add(up), center.add(right).add(up),
+                center.add(right).subtract(up), center.subtract(right).subtract(up),
+                0, 0, 1, 1, 0xFFFFFF, (int) (255 * Math.max(flash, .81 * fade * fade)));
         double radius = .6 + age * .42;
         for (int i = 0; i < 44; i++) {
             double a = i * Math.PI / 22, b = (i + 1) * Math.PI / 22;
@@ -76,9 +83,9 @@ final class ReworkedEffects {
             double rb = radius + Math.sin(b * 7 - age * .34) * .23;
             Vec3d edgeA = u.multiply(ra).add(0, .20 + .22 * fade, 0);
             Vec3d edgeB = v.multiply(rb).add(0, .20 + .22 * fade, 0);
-            double width = .30 + 1.15 * fade;
+            double width = .55 + 1.70 * fade;
             p.add(edgeA, edgeB, edgeB.subtract(v.multiply(width)).add(0, -.12, 0),
-                    edgeA.subtract(u.multiply(width)).add(0, -.12, 0), 0xFFBB65, 0xF94416, (int) (210 * fade), 0);
+                    edgeA.subtract(u.multiply(width)).add(0, -.12, 0), 0xFFDB8C, 0xFF591A, (int) (250 * fade), 0);
         }
         for (int i = 0; i < 12; i++) {
             double size = (.68 + (i % 4) * .22) * fade;

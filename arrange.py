@@ -71,10 +71,20 @@ def amethyst_veil(u, v):
     light = .12 + .45 * haze + .24 * math.exp(-((radius - .45) / .18) ** 2)
     return (int(26 + 64 * light), int(18 + 39 * light), int(49 + 104 * light), int(250 * edge ** 1.5))
 
+def solar_plasma(u, v):
+    x, y = 2 * u - 1, 2 * v - 1
+    r = math.hypot(x, y)
+    a = math.atan2(y, x)
+    stream = .70 + .18 * math.sin(11 * a - 13 * r) + .12 * math.sin(19 * a + 8 * r)
+    edge = max(0, 1 - r / stream)
+    heat = min(1, edge * 1.7)
+    return (255, int(66 + 187 * heat), int(15 + 216 * heat), int(255 * edge ** .67))
+
 effect_texture("effect/statue_gold", 32, 32, statue_gold)
 effect_texture("mob_effect/gold_statue", 18, 18, statue_icon)
 effect_texture("effect/water_crest", 96, 48, water_crest)
 effect_texture("effect/amethyst_veil", 160, 160, amethyst_veil)
+effect_texture("effect/solar_plasma", 128, 128, solar_plasma)
 put(A + "textures/item/white.png", b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 16, 16, 8, 6, 0, 0, 0))
     + chunk(b"IDAT", zlib.compress((b"\0" + b"\xff" * 64) * 16)) + chunk(b"IEND", b""))
 
