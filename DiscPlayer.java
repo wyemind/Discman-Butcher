@@ -44,6 +44,10 @@ public final class DiscPlayer {
     private static float colorPhase = .96f;
     private record Beat(long frame, float hue) {}
     private record Spectrum(long frame, float[] levels) {}
+    private static final float[] QUIET_BANDS = new float[RhythmMeter.BANDS];
+    record DriveLights(boolean playing, float hue, float pulse, float[] bands) {
+        float band(int index) { return bands[index % bands.length]; }
+    }
 
     private static final class Playback extends Thread {
         final byte[] mp3;
@@ -53,11 +57,15 @@ public final class DiscPlayer {
         volatile boolean stop, paused, finished;
         volatile AudioSpace.Stereo gain = AudioSpace.SILENT;
         volatile SourceDataLine line;
+        final float[] displayBands = new float[RhythmMeter.BANDS];
+        float[] displayTargets = QUIET_BANDS;
+        float displayHue, displayPulse;
 
         Playback(byte[] mp3, float base) {
             super("discman-player");
             this.mp3 = mp3;
             this.base = base;
+            displayHue = base;
             setDaemon(true);
         }
 
@@ -90,13 +98,11 @@ public final class DiscPlayer {
                         meter = new RhythmMeter(rate);
                     }
                     int frames = length / channels;
-                    if (this == current) {
-                        RhythmMeter.Reading reading = meter.read(data, length, channels, written);
-                        spectra.add(new Spectrum(written, reading.bands()));
-                        if (reading.beat()) {
-                            shift = (shift + .19f) % 1;
-                            beats.add(new Beat(written, (base + shift) % 1));
-                        }
+                    RhythmMeter.Reading reading = meter.read(data, length, channels, written);
+                    spectra.add(new Spectrum(written, reading.bands()));
+                    if (reading.beat()) {
+                        shift = (shift + .19f) % 1;
+                        beats.add(new Beat(written, (base + shift) % 1));
                     }
                     if (bytes.length < frames * 4) bytes = new byte[frames * 4];
                     AudioSpace.Stereo target = gain;
@@ -222,9 +228,12 @@ public final class DiscPlayer {
     public static boolean playing() { return current != null; }
     static boolean controls(ItemStack saw) { return current != null && emitter != null && emitter.equals(SawAudio.id(saw)); }
 
-    static boolean playing(ItemStack saw) {
+    static DriveLights lights(ItemStack saw) {
         UUID id = SawAudio.id(saw);
-        return controls(saw) || (id != null && REMOTE.containsKey(id));
+        if (controls(saw)) return new DriveLights(true, colorPhase, pulse, bands);
+        Playback remote = id == null ? null : REMOTE.get(id);
+        if (remote != null) return new DriveLights(true, remote.displayHue, remote.displayPulse, remote.displayBands);
+        return new DriveLights(false, colorPhase, 0, QUIET_BANDS);
     }
 
     private static PacketByteBuf packet(int type, UUID id) {
@@ -268,15 +277,33 @@ public final class DiscPlayer {
                 pulse = 1;
             }
         }
-        for (int i = 0; i < bands.length; i++) {
-            float speed = targetBands[i] > bands[i] ? 22 : 76;
-            bands[i] += (targetBands[i] - bands[i]) * (1 - (float) Math.exp(-delta / speed));
+        smoothBands(bands, targetBands, delta);
+        for (Playback remote : REMOTE.values()) {
+            remote.displayPulse *= (float) Math.exp(-delta / 110);
+            if (remote.line == null) continue;
+            long frame = remote.line.getLongFramePosition();
+            Spectrum reading;
+            while ((reading = remote.spectra.peek()) != null && reading.frame() <= frame)
+                remote.displayTargets = remote.spectra.poll().levels();
+            Beat beat;
+            while ((beat = remote.beats.peek()) != null && beat.frame() <= frame) {
+                remote.displayHue = remote.beats.poll().hue();
+                remote.displayPulse = 1;
+            }
+            smoothBands(remote.displayBands, remote.displayTargets, delta);
         }
         float target = playing() ? hue + (now % 1800L) / 1800f * .09f : (now % 4200L) / 4200f;
         float advance = target - colorPhase + .5f;
         advance -= (float) Math.floor(advance);
         colorPhase += (advance - .5f) * (1 - (float) Math.exp(-delta / 63));
         colorPhase -= (float) Math.floor(colorPhase);
+    }
+
+    private static void smoothBands(float[] display, float[] targets, float delta) {
+        for (int i = 0; i < display.length; i++) {
+            float speed = targets[i] > display[i] ? 22 : 76;
+            display[i] += (targets[i] - display[i]) * (1 - (float) Math.exp(-delta / speed));
+        }
     }
 
     static void receive(int type, UUID id, int length, byte[] data) {

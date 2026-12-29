@@ -68,8 +68,14 @@ for name, (item, color) in CENTER.items():
             rows += bytes(px)
     put(A + f"textures/item/disc_{name}.png", b"\x89PNG\r\n\x1a\n"
         + chunk(b"IHDR", struct.pack(">IIBBBBB", 16, 16, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
-    put(A + f"models/item/disc_{name}.json", json.dumps({"parent": "minecraft:item/generated",
-        "textures": {"layer0": "discman:item/disc_" + name}}))
+    put(A + f"models/item/disc_{name}.json", json.dumps({"parent": "builtin/entity", "gui_light": "front",
+        "textures": {"particle": "discman:item/disc_" + name},
+        "display": {"gui": view(8, -14, 0, [0, 0, 0], 1),
+                    "ground": view(0, 0, 0, [0, 2, 0], .6),
+                    "firstperson_righthand": view(7, -25, -8, [1, 2, 0], .75),
+                    "firstperson_lefthand": view(7, -25, -8, [1, 2, 0], .75),
+                    "thirdperson_righthand": view(0, -18, 0, [0, 3, 0], .75),
+                    "thirdperson_lefthand": view(0, -18, 0, [0, 3, 0], .75)}}))
 
 # ---- модель голема из Blockbench (GeckoLib) ----
 for src, dst in (("golem.geo.json", "geo/golem.geo.json"), ("golem.animation.json", "animations/golem.animation.json"),

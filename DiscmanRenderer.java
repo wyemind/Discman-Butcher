@@ -15,9 +15,10 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Matrix3f;
 import net.minecraft.util.math.Matrix4f;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.Vec3f;
 
 public final class DiscmanRenderer implements BuiltinItemRendererRegistry.DynamicItemRenderer {
-    private static final Identifier WHITE = new Identifier("discman", "textures/item/white.png");
+    static final Identifier WHITE = new Identifier("discman", "textures/item/white.png");
     private static final int LIGHT = 15728880, GUNMETAL = 0x323845, STEEL = 0x738095, BLACK = 0x171C24;
     private static final Vec3d UP = new Vec3d(0, 1, 0), FRONT = new Vec3d(0, 0, 1);
     private static final float[] BLADE = {.204f,-.049f, .291f,-.071f, .791f,-.077f, .874f,-.052f,
@@ -32,17 +33,17 @@ public final class DiscmanRenderer implements BuiltinItemRendererRegistry.Dynami
     public void render(ItemStack stack, ModelTransformation.Mode mode, MatrixStack matrices,
                        VertexConsumerProvider consumers, int light, int overlay) {
         MinecraftClient client = MinecraftClient.getInstance();
-        boolean playing = DiscPlayer.playing(stack);
+        DiscPlayer.DriveLights signal = DiscPlayer.lights(stack);
+        int disc = Discman.inserted(stack);
+        int accent = disc < 0 ? 0xD91F46 : Discman.COLORS[disc];
         boolean cutting = client.player != null && client.player.getMainHandStack() == stack && client.options.attackKey.isPressed();
         float time = (Util.getMeasuringTimeMs() % 600_000L) / 1000f;
-        float pulse = playing ? DiscPlayer.pulse : 0;
-        int crimson = Paint.mix(0xCA1C40, 0xFF6286, .24 + pulse * .53 + (cutting ? .20 : 0));
         matrices.push();
         matrices.translate(.5, .5, .5);
         Mesh mesh = new Mesh(matrices, consumers.getBuffer(RenderLayer.getEntityCutoutNoCull(WHITE)), light, overlay);
         grip(mesh);
-        blade(mesh, time, pulse, crimson, cutting, playing);
-        drive(mesh, Discman.inserted(stack), time, crimson, playing);
+        blade(mesh, time, accent, cutting, signal);
+        drive(mesh, disc, time, accent, signal, DiscPlayer.controls(stack));
         matrices.pop();
     }
 
@@ -64,10 +65,10 @@ public final class DiscmanRenderer implements BuiltinItemRendererRegistry.Dynami
         for (int i = 1; i < guard.length; i++)
             mesh.pipe(guard[i - 1], guard[i], .014, .014, GUNMETAL, STEEL, 8, false);
         mesh.pipe(p(-.061,-.062,0), p(-.09,-.105,0), .015, .009, GUNMETAL, BLACK, 6, false);
-        for (int side : new int[]{-1, 1}) rose(mesh, -.382, .011, .026 * side, .059, side, false);
+        pommelRose(mesh);
     }
 
-    private static void blade(Mesh mesh, float time, float pulse, int crimson, boolean cutting, boolean playing) {
+    private static void blade(Mesh mesh, float time, int accent, boolean cutting, DiscPlayer.DriveLights signal) {
         mesh.plate(0, 0, 0, BLADE, .024, .97, GUNMETAL);
         for (int side : new int[]{-1, 1}) {
             mesh.plate(0, 0, .024 * side, ARMOR, .008, .93, BLACK);
@@ -82,7 +83,7 @@ public final class DiscmanRenderer implements BuiltinItemRendererRegistry.Dynami
                 }
                 last = next;
             }
-            rose(mesh, .805, -.012, .034 * side, .037, side, true);
+            engravedRose(mesh, .805, -.012, .034 * side, .037, side);
             for (int i = 0; i < 7; i++) {
                 double x = .309 + i * .080;
                 mesh.pipe(p(x, -.044, .032 * side), p(x, -.044, .038 * side), .0058, .0045, GUNMETAL, STEEL, 6, false);
@@ -90,7 +91,7 @@ public final class DiscmanRenderer implements BuiltinItemRendererRegistry.Dynami
         }
 
         // Continuous glass tube with metal retaining bands.
-        float hue = playing ? DiscPlayer.visualHue() : time * -.31f;
+        float hue = signal.playing() ? signal.hue() : time * -.31f;
         for (int i = 0; i < 22; i++) {
             float a = i / 22f, b = (i + 1) / 22f;
             Vec3d from = p(.244 + a * .630, .078, 0), to = p(.244 + b * .630, .078, 0);
@@ -103,7 +104,12 @@ public final class DiscmanRenderer implements BuiltinItemRendererRegistry.Dynami
         }
 
         mesh.pipe(p(.257, -.067, 0), p(.844, -.067, 0), .021, .021, BLACK, GUNMETAL, 8, false);
-        double speed = cutting ? .94 : playing ? .37 : .075;
+        for (int i = 0; i < 10; i++) {
+            double from = .25 + i * .061, to = from + .061;
+            mesh.pipe(p(from, -.074, 0), p(to, -.074, 0), .015, .015,
+                    neon(signal, accent, i / 10f, .52), neon(signal, accent, (i + 1) / 10f, .52), 7, true);
+        }
+        double speed = cutting ? .94 : signal.playing() ? .37 + .15 * signal.pulse() : .075;
         double spacing = .047;
         double offset = time * speed % spacing;
         for (int i = 0; i < 14; i++) {
@@ -112,13 +118,15 @@ public final class DiscmanRenderer implements BuiltinItemRendererRegistry.Dynami
             double bend = Math.max(0, distance - .60);
             mesh.matrices.push();
             mesh.matrices.translate(x + bend * .76, -.074 + bend * .44, 0);
-            mesh.matrices.multiply(net.minecraft.util.math.Vec3f.POSITIVE_Z.getDegreesQuaternion((float) (bend * 1000)));
-            mesh.plate(0, 0, 0, TOOTH, .013, .80, 0x683040);
+            mesh.matrices.multiply(Vec3f.POSITIVE_Z.getDegreesQuaternion((float) (bend * 1000)));
+            int tooth = neon(signal, accent, (float) (distance / .68), cutting ? 1 : .82);
+            int edge = Paint.mix(tooth, 0xFFF3EF, .43 + .26 * signal.pulse());
+            mesh.plate(0, 0, 0, TOOTH, .013, .80, tooth, true);
             for (int side : new int[]{-1, 1}) {
                 mesh.pipe(p(-.009, -.012, .011 * side), p(.019, -.035, .010 * side), .0033, .0030,
-                        crimson, 0xFFC0C8, 5, true);
+                        tooth, edge, 5, true);
                 mesh.pipe(p(.019, -.035, .010 * side), p(.015, -.020, .011 * side), .003, .0018,
-                        0xFF9BAA, crimson, 5, true);
+                        edge, tooth, 5, true);
             }
             mesh.matrices.pop();
         }
@@ -126,52 +134,91 @@ public final class DiscmanRenderer implements BuiltinItemRendererRegistry.Dynami
             double f = (time * (1.7 + i % 3 * .32) + i * .173) % 1;
             double x = .29 + i * .062 - .14 * f, y = -.101 - f * .16, z = .10 * f * Math.sin(i * 1.75);
             mesh.pipe(p(x, y, z), p(x + .020 * (1 - f), y + .009, z), .003 * (1 - f), .0004,
-                    crimson, 0xFFF2C4, 4, true);
+                    neon(signal, accent, i / 9f, .85), 0xFFF2C4, 4, true);
         }
     }
 
-    private static void drive(Mesh mesh, int disc, float time, int crimson, boolean playing) {
+    private static int neon(DiscPlayer.DriveLights signal, int accent, float position, double strength) {
+        float frequency = signal.band(Math.min(4, (int) (position * 5)));
+        int wave = hsv(signal.hue() + position * .37f + frequency * .14f);
+        double blend = signal.playing() ? .36 + .58 * signal.pulse() + .12 * frequency : .05;
+        int color = Paint.mix(accent, wave, blend);
+        return Paint.mix(Paint.shade(color, (float) (.64 + strength * .36)), 0xFFF5E7,
+                strength * (.08 + .32 * signal.pulse() + .10 * frequency));
+    }
+
+    private static void drive(Mesh mesh, int disc, float time, int accent, DiscPlayer.DriveLights signal, boolean own) {
         mesh.plate(0, 0, 0, CASE, .060, .87, GUNMETAL);
         mesh.pipe(p(.019,.120,0), p(.172,.127,0), .012, .010, STEEL, GUNMETAL, 8, false);
-        float change = playing ? MathHelper.clamp((Util.getMeasuringTimeMs() - DiscPlayer.changedAt) / 700f, 0, 1) : 1;
+        float change = own ? MathHelper.clamp((Util.getMeasuringTimeMs() - DiscPlayer.changedAt) / 700f, 0, 1) : 1;
         double eject = Math.sin(change * Math.PI) * .049;
         for (int side : new int[]{-1, 1}) {
             Vec3d deck = p(.096, .001, .061 * side);
             mesh.ring(deck, side, 0, .104, .002, (a, outer) -> outer ? STEEL : BLACK, false);
-            mesh.ring(deck.add(0, 0, .004 * side), side, .081, .101, -.002,
+            mesh.ring(deck.add(0, 0, .004 * side), side, .087, .102, -.002,
                     (a, outer) -> outer ? GUNMETAL : STEEL, false);
-            mesh.ring(deck.add(0, 0, .006 * side), side, .076, .087, 0,
-                    (a, outer) -> outer ? Paint.shade(crimson, .65f) : crimson, true);
+            mesh.ring(deck.add(0, 0, .006 * side), side, .083, .100, 0,
+                    (a, outer) -> neon(signal, accent, (float) (a / (Math.PI * 2)), outer ? .54 : 1), true);
             if (disc >= 0) {
-                Vec3d disk = deck.add(0, 0, (.009 + eject) * side);
-                float turn = playing ? time * .75f : 0;
-                mesh.ring(disk, side, .022, .076, 0, (a, outer) -> {
-                    double highlight = .27 + .65 * Math.pow(Math.abs(Math.cos(a - turn * 6)), 5);
-                    float diffraction = (float) (a / (Math.PI * 2) + turn + (outer ? .14 : 0));
-                    int color = Paint.mix(hsv(diffraction), Discman.COLORS[disc], .20);
-                    return Paint.mix(Paint.shade(color, outer ? .86f : .63f), 0xE2E9F7, highlight);
-                }, true);
-                mesh.ring(disk.add(0, 0, .001 * side), side, .020, .026, 0,
-                        (a, outer) -> outer ? 0xB6C0D4 : 0x292D37, true);
-                mesh.pipe(disk.add(0, 0, .002 * side), disk.add(0, 0, .006 * side), .015, .010, STEEL, BLACK, 10, false);
+                Vec3d disk = deck.add(0, 0, (.008 + eject) * side);
+                float turn = signal.playing() ? (float) ((time * 2.8) % (Math.PI * 2)) : 0;
+                SawDiscModels.render(mesh, disc, disk, side, turn, signal.pulse());
             }
             for (double x : new double[]{-.005, .209}) for (double y : new double[]{-.084, .085}) {
                 mesh.pipe(p(x,y,.056 * side), p(x,y,.065 * side), .0068, .0054, GUNMETAL, STEEL, 6, false);
             }
             for (int i = 0; i < 5; i++) {
                 double y = -.044 + i * .017;
-                int color = i < 2 || playing && Math.sin(time * 10 + i) > -.24 ? crimson : 0x532234;
-                mesh.pipe(p(.196,y,.058 * side), p(.216,y,.059 * side), .0034, .0034, color, color, 5, true);
+                double amount = Math.min(1, signal.band(i) * .88 + signal.pulse() * (.60 - i * .067));
+                int color = neon(signal, accent, i / 5f, .72 + .28 * amount);
+                mesh.pipe(p(.199,y,.061 * side), p(.238,y,.061 * side), .0045, .0045, BLACK, BLACK, 5, false);
+                mesh.pipe(p(.199,y,.066 * side), p(.205 + amount * .032,y,.066 * side), .0038, .0032,
+                        Paint.shade(color, .76f), color, 5, true);
             }
         }
     }
 
-    private static void rose(Mesh mesh, double x, double y, double z, double size, int side, boolean engraving) {
+    private static void pommelRose(Mesh mesh) {
+        mesh.pipe(p(-.355,0,0), p(-.396,0,0), .034, .057, 0x522333, 0x7F293D, 12, false);
+        mesh.pipe(p(-.396,0,0), p(-.458,0,0), .050, .015, 0x6C2034, 0x992C49, 12, false);
+        for (int layer = 0; layer < 4; layer++) {
+            double radius = .069 - layer * .014;
+            double heel = -.352 - layer * .024, lip = heel - .035 + layer * .001;
+            int petals = 7 - layer;
+            for (int i = 0; i < petals; i++) {
+                double angle = i * 2 * Math.PI / petals + layer * .73;
+                double width = 2 * Math.PI / petals * .67;
+                Vec3d oldRoot = null, oldFold = null, oldLip = null;
+                for (int k = 0; k <= 6; k++) {
+                    double f = k / 6.0;
+                    double arch = Math.sin(f * Math.PI);
+                    double a = angle + (2 * f - 1) * width;
+                    Vec3d root = rosePoint(heel - .014 * f, a - .16, radius * (.39 + .22 * arch));
+                    Vec3d fold = rosePoint(lip + .012 - .018 * arch, a, radius * (.68 + .40 * arch));
+                    Vec3d edge = rosePoint(lip - .006 * arch, a + .18, radius * (.53 + .34 * arch));
+                    if (oldRoot != null) {
+                        Vec3d normal = p(-.48, Math.cos(a), Math.sin(a)).normalize();
+                        mesh.face(oldRoot, root, fold, oldFold, normal, 0x521F31, 0x6D2237, 0xC24159, 0xA7334A, false);
+                        mesh.face(oldFold, fold, edge, oldLip, normal, 0xA7334A, 0xC44861, 0x742339, 0x6D2237, false);
+                    }
+                    oldRoot = root;
+                    oldFold = fold;
+                    oldLip = edge;
+                }
+            }
+        }
+    }
+
+    private static Vec3d rosePoint(double x, double angle, double radius) {
+        return p(x, .011 + Math.cos(angle) * radius, Math.sin(angle) * radius);
+    }
+
+    private static void engravedRose(Mesh mesh, double x, double y, double z, double size, int side) {
         for (int band = 0; band < 3; band++) {
             int petals = 7 - band;
             double radius = size * (1 - band * .245);
-            double base = z + side * size * band * (engraving ? .043 : .32);
-            double relief = size * (engraving ? .095 : .59);
+            double base = z + side * size * band * .043;
+            double relief = size * .095;
             for (int i = 0; i < petals; i++) {
                 double angle = 2 * Math.PI * i / petals + band * .86;
                 Vec3d a = polar(x, y, base, angle - .35, radius * .72);
@@ -193,8 +240,12 @@ public final class DiscmanRenderer implements BuiltinItemRendererRegistry.Dynami
 
     private interface Finish { int color(double angle, boolean outer); }
 
-    private record Mesh(MatrixStack matrices, VertexConsumer out, int light, int overlay) {
+    record Mesh(MatrixStack matrices, VertexConsumer out, int light, int overlay) {
         void plate(double x, double y, double z, float[] shape, double depth, double inset, int color) {
+            plate(x, y, z, shape, depth, inset, color, false);
+        }
+
+        void plate(double x, double y, double z, float[] shape, double depth, double inset, int color, boolean luminous) {
             double cx = 0, cy = 0;
             for (int i = 0; i < shape.length; i += 2) { cx += shape[i]; cy += shape[i + 1]; }
             cx /= shape.length / 2.0;
@@ -207,17 +258,17 @@ public final class DiscmanRenderer implements BuiltinItemRendererRegistry.Dynami
                 Vec3d edge = b.subtract(a).crossProduct(FRONT).normalize();
                 int wall = Paint.shade(color, (float) (.67 + .39 * Math.max(0, edge.y)));
                 face(a.add(0,0,-depth * .62), b.add(0,0,-depth * .62),
-                        b.add(0,0,depth * .62), a.add(0,0,depth * .62), edge, wall, wall, wall, wall, false);
+                        b.add(0,0,depth * .62), a.add(0,0,depth * .62), edge, wall, wall, wall, wall, luminous);
                 for (int side : new int[]{-1, 1}) {
                     Vec3d fa = center.lerp(a, inset).add(0, 0, depth * side);
                     Vec3d fb = center.lerp(b, inset).add(0, 0, depth * side);
                     Vec3d mid = center.add(0, 0, depth * side);
                     int bevel = Paint.mix(color, STEEL, .20 + .37 * Math.max(0, edge.y));
                     face(a.add(0,0,depth * .62 * side), b.add(0,0,depth * .62 * side), fb, fa,
-                            edge.add(FRONT.multiply(.72 * side)).normalize(), bevel, bevel, color, color, false);
+                            edge.add(FRONT.multiply(.72 * side)).normalize(), bevel, bevel, color, color, luminous);
                     int ca = Paint.shade(color, (float) (1 + (a.y - center.y) * 2));
                     int cb = Paint.shade(color, (float) (1 + (b.y - center.y) * 2));
-                    face(mid, fa, fb, mid, FRONT.multiply(side), color, ca, cb, color, false);
+                    face(mid, fa, fb, mid, FRONT.multiply(side), color, ca, cb, color, luminous);
                 }
             }
         }

@@ -42,6 +42,12 @@ public class DiscmanClient implements ClientModInitializer {
             client.execute(() -> ComboDisplay.update(client, player, score, gain, multiplier));
         });
         BuiltinItemRendererRegistry.INSTANCE.register(Discman.ITEM, new DiscmanRenderer());
+        for (int i = 0; i < Discman.DISC_ITEMS.length; i++) {
+            int disc = i;
+            BuiltinItemRendererRegistry.INSTANCE.register(Discman.DISC_ITEMS[i],
+                    (stack, mode, matrices, buffers, light, overlay) ->
+                            SawDiscModels.renderItem(disc, matrices, buffers, light, overlay));
+        }
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
             if (renderer instanceof PlayerEntityRenderer player) helper.register(new HeldSawFeature(player));
         });
