@@ -107,6 +107,7 @@ public class Discman implements ModInitializer {
         Registry.register(Registry.ITEM, new Identifier("discman", "discman_butcher"), ITEM);
         DiscArmor.register();
         DiscDevices.register();
+        PalaceTrials.register();
         HANDLER = ScreenHandlerRegistry.registerSimple(new Identifier("discman", "disc"), DiscHandler::new);
         ServerPlayNetworking.registerGlobalReceiver(SAW, (server, player, handler, buf, sender) ->
                 server.execute(() -> saw(player)));

@@ -2,6 +2,7 @@ package discman.client;
 
 import discman.Discman;
 import discman.DiscDevices;
+import discman.PalaceTrials;
 import discman.DiscArmor;
 import discman.SawAudio;
 import discman.SawGrapple;
@@ -36,6 +37,7 @@ public class DiscmanClient implements ClientModInitializer {
         ScreenRegistry.register(DiscArmor.HANDLER, ArmorDiscScreen::new);
         DiscArmorRenderer.register();
         BlockEntityRendererRegistry.register(DiscDevices.DEVICE, DiscDeviceRenderer::new);
+        BlockEntityRendererRegistry.register(PalaceTrials.ENTITY, PalaceRenderer::new);
         ClientTickEvents.END_CLIENT_TICK.register(DiscCompanions::tick);
         WorldRenderEvents.AFTER_ENTITIES.register(DiscCompanions::world);
         HudRenderCallback.EVENT.register(DiscCompanions::hud);

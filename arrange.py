@@ -1,5 +1,6 @@
 # Раскладывает файлы по папкам проекта и создаёт ресурсы
 import glob, json, math, os, re, struct, zlib
+from palace_templates import TITLES, write_palaces
 
 def put(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -70,6 +71,60 @@ armor_text = {
     "passive.discman.lapis": ("Под водой: ×2 урон, дыхание, зрение и быстрое плавание", "Underwater: double damage, breathing, vision and faster swimming"),
     "passive.discman.emerald": ("Скидки у жителей", "Villager discounts"),
 }
+palace_text = {
+    "cleared": ("Пройди три зала и активируй приёмник нужным диском.", "Clear the three halls and activate the receiver with its disc."),
+    "direction.north": ("север", "north"), "direction.east": ("восток", "east"),
+    "direction.south": ("юг", "south"), "direction.west": ("запад", "west"),
+    "needs_disc": ("Поднеси к приёмнику %s", "Hold the %s at the receiver"),
+    "entry": ("Вход открыт. В каждом зале есть панель с подсказкой.", "Entry open. Use the panel in each hall for a clue."),
+    "previous": ("Сначала пройди предыдущий зал.", "Clear the previous hall first."),
+    "done": ("Зал пройден. Следующие ворота открыты.", "Hall cleared. The next gate is open."),
+    "vault": ("Дворец пройден. Приёмник подтвердил твой диск.", "Palace cleared. The receiver recognized your disc."),
+    "copper": ("Башни слева направо: %s, %s, %s. ПКМ поворачивает башню.", "Towers from left to right: %s, %s, %s. Use to rotate each tower."),
+    "tower": ("Башня %s направлена на %s", "Tower %s points %s"),
+    "gold_0": ("Положи все шесть гирь. Каждая чаша тяжелее предыдущей на одну гирю. Shift + ПКМ снимает гирю.",
+               "Use all six weights. Each scale is one heavier than the one before. Sneak + use takes a weight off."),
+    "gold_1": ("Положи все шесть гирь поровну на крайние чаши. Среднюю оставь пустой.",
+               "Share all six weights equally between the outer pans. Leave the middle empty."),
+    "gold_2": ("Положи все шесть гирь. Средняя чаша тяжелее левой на одну, а правая легче левой на одну.",
+               "Use all six weights. Middle is one heavier than left, and right is one lighter than left."),
+    "weights": ("Чаши %s / %s / %s, в лотке осталось %s", "Pans %s / %s / %s. Weights in tray: %s"),
+    "diamond": ("Щёлкай по зеркалам и направь луч в дальний фонарь.", "Flip the mirrors and guide the beam into the far lamp."),
+    "lapis_0": ("Открой крайние шлюзы, средний закрой. Поднимись к панели на пузырях.",
+                "Open the outer sluices and close the middle one. Ride the bubbles to the panel."),
+    "lapis_1": ("Открой левый и средний шлюзы. Затем поднимись к панели.",
+                "Open the left and middle sluices, then rise to the panel."),
+    "lapis_2": ("Открой средний и правый шлюзы. Затем поднимись к панели.",
+                "Open the middle and right sluices, then rise to the panel."),
+    "lapis_route": ("Шлюз переключён. Потоку ещё не хватает давления.", "Valve switched. The lift still lacks pressure."),
+    "lapis_no_flow": ("Сначала настрой шлюзы внизу.", "Set the sluices below first."),
+    "lapis_lift": ("Поток поднялся. Доберись до верхней панели.", "Current established. Reach the upper panel."),
+    "emerald_0": ("Пробуди левый корень и перейди к цветку за разломом.", "Grow the left root and cross to the blossom."),
+    "emerald_1": ("Пробуди правый корень и перейди к цветку за разломом.", "Grow the right root and cross to the blossom."),
+    "emerald_2": ("Пробуди средний корень и перейди к цветку за разломом.", "Grow the middle root and cross to the blossom."),
+    "emerald_dormant": ("Цветок ждёт, пока нужный корень дорастёт до уступа.", "The blossom is waiting for the right root to reach the ledge."),
+    "netherite_0": ("Подай лаву по левому и среднему каналам. Затем запусти отливку на наковальне.",
+                    "Feed the left and middle lava channels, then cast at the forge."),
+    "netherite_1": ("Подай лаву по среднему и правому каналам. Затем запусти отливку.",
+                    "Feed the middle and right lava channels, then cast at the forge."),
+    "netherite_2": ("Подай лаву по двум крайним каналам. Затем запусти отливку.",
+                    "Feed the two outer lava channels, then cast at the forge."),
+    "netherite_route": ("Канал переключён.", "Channel switched."),
+    "netherite_cold": ("Кузнице не хватает жара из нужных каналов.", "The forge needs heat from the marked channels."),
+    "netherite_hot": ("Кузница нагрелась. Запусти отливку на центральной панели.", "Forge hot. Start the cast on the central panel."),
+    "echo_left": ("Запись идёт. Встань на левую плиту и задержись на ней.", "Recording. Walk to the left plate and stand on it."),
+    "echo_right": ("Для второго эха нажми запись ещё раз и встань на правую плиту.",
+                   "Record again, then stand on the right plate for the second echo."),
+    "echo_final": ("Дождись эха на боковых плитах и встань на дальнюю плиту.", "Let the echoes reach their plates. Stand on the far plate."),
+    "echo_wait": ("Запись уже идёт. Дойди до указанной плиты или сбрось запись через Shift + ПКМ.",
+                  "Already recording. Reach the indicated plate or clear it with sneak + use."),
+    "echo_reset": ("Запись зала сброшена.", "Hall recording cleared."),
+    "echo_timeout": ("Запись прервалась. Вернись к панели и начни снова.", "Recording stopped. Return to the panel and start again."),
+}
+armor_text.update({f"discman.palace.{name}": pair for name, pair in TITLES.items()})
+armor_text["discman.palace.cleared"] = palace_text.pop("cleared")
+armor_text.update({f"discman.palace.{key}": pair for key, pair in palace_text.items() if key.startswith("direction.")})
+armor_text.update({f"message.discman.palace.{key}": pair for key, pair in palace_text.items() if not key.startswith("direction.")})
 lang.update({key: pair[0] for key, pair in armor_text.items()})
 put(A + "lang/ru_ru.json", json.dumps(lang, ensure_ascii=False))
 english = {key: pair[1] for key, pair in armor_text.items()}
@@ -274,6 +329,33 @@ recipe("disc_projector", [" G ", "ICI", "IRI"], {"G": mc("tinted_glass"), "I": m
     "R": mc("redstone"), "C": mc("amethyst_shard")})
 recipe("shoulder_player", [" C ", "INI", " R "], {"C": mc("copper_ingot"), "I": mc("iron_ingot"),
     "N": mc("note_block"), "R": mc("redstone")})
+
+# Trial palettes match the architecture and make the interactive blocks identifiable from a distance.
+panel_blocks, gate_blocks = {}, {}
+palace_palette = ("amethyst_block", "blue_ice", "cut_copper", "smooth_sandstone", "crying_obsidian",
+                  "prismarine_bricks", "mossy_stone_bricks")
+for i, accent in enumerate(palace_palette):
+    for lit in ("false", "true"):
+        name = f"palace_panel_{i}_{lit}"
+        device_model(name, [
+            cuboid(2, 0, 2, 12, 3, 12, "frame"), cuboid(3, 3, 3, 10, 8, 10, "case"),
+            cuboid(2, 11, 2, 12, 2, 12, "accent"), cuboid(4, 13, 4, 8, 1, 8, "inset"),
+            cuboid(6, 14, 6, 4, 1, 4, "lamp" if lit == "true" else "accent"),
+            cuboid(2.5, 4, 4.5, 1, 1, 7, "brass"), cuboid(12.5, 4, 4.5, 1, 1, 7, "brass"),
+        ])
+        model_file = A + f"models/block/{name}.json"
+        with open(model_file, encoding="utf-8") as file:
+            model = json.load(file)
+        model["textures"]["accent"] = "minecraft:block/" + accent
+        put(model_file, json.dumps(model))
+        panel_blocks[f"lit={lit},theme={i}"] = {"model": "discman:block/" + name}
+    name = f"palace_gate_{i}"
+    model = {"parent": "minecraft:block/cube_all", "textures": {"all": "minecraft:block/" + accent}}
+    put(A + f"models/block/{name}.json", json.dumps(model))
+    gate_blocks[f"theme={i}"] = {"model": "discman:block/" + name}
+put(A + "blockstates/palace_panel.json", json.dumps({"variants": panel_blocks}))
+put(A + "blockstates/palace_gate.json", json.dumps({"variants": gate_blocks}))
+write_palaces(put, R)
 
 # ---- модель голема из Blockbench (GeckoLib) ----
 for src, dst in (("golem.geo.json", "geo/golem.geo.json"), ("golem.animation.json", "animations/golem.animation.json"),
