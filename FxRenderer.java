@@ -60,23 +60,13 @@ public class FxRenderer extends GeoEntityRenderer<FxEntity> {
             case FxEntity.EMERALD_STAGE, FxEntity.LAPIS_STAGE, FxEntity.DIAMOND_STAGE, FxEntity.NETHER_STAGE ->
                     Fx2.stage(e, p, t, camera);
             case FxEntity.MIDAS_HAND -> {
-                if (t > 3 && t < 115) {
-                    double grow = MathHelper.clamp((t - 3) / 27.0, 0, 1);
-                    double fade = MathHelper.clamp((115 - t) / 17.0, 0, 1);
-                    Vec3d cloud = new Vec3d(0, 17.7, 0);
-                    for (int i = 0; i < 9; i++) {
-                        double angle = i * Math.PI * 2 / 9 + t * 0.006;
-                        double radius = (3.4 - grow * 1.15) * (0.78 + (i % 3) * 0.15);
-                        Vec3d billow = cloud.add(Math.cos(angle) * radius, (i % 3) * 0.37, Math.sin(angle) * radius);
-                        double size = (1.3 + i % 4 * 0.21) * grow;
-                        p.ball(billow, size * 1.46, size * 0.64, size * 1.17,
-                                i % 2 == 0 ? 0xFFF9E5 : 0xF5D49D, (int) (224 * fade), false);
-                    }
-                    p.ring(cloud.add(0, 1.4, 0), 4.5 * grow, 0.08, 0.1, t * 0.018, 0xFFF4BB, (int) (220 * fade));
-                    p.rays(cloud, 9, 14 * grow, 0.36, 0xFFE7AA, t);
+                GoldClouds.canopy(p, t);
+                float strike = t - discman.Skills.MIDAS_IMPACT_AGE;
+                if (strike >= 0 && strike < 22) {
+                    int opacity = (int) (205 * (1 - strike / 22));
+                    p.ring(new Vec3d(0, .20 + strike * .025, 0), .54 + strike * .38,
+                            .17, 0, 0, 0xFFEAB1, opacity);
                 }
-                if (t >= 75) p.ring(new Vec3d(0, 0.24, 0), 0.4 + (t - 75) * 0.32,
-                        0.16, 0, 0, 0xFFE14D, (int) Math.max(0, 220 - (t - 75) * 5));
             }
             default -> { }
         }

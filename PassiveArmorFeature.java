@@ -14,18 +14,15 @@ import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.Vec3f;
-import net.minecraft.util.math.Vector4f;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 
 public final class PassiveArmorFeature extends FeatureRenderer<AbstractClientPlayerEntity, PlayerEntityModel<AbstractClientPlayerEntity>> {
     private static final Vec3d UP = new Vec3d(0, -1, 0);
     private static final Vec3d DEPTH = new Vec3d(0, 0, 1);
-    private static final Identifier GOLD_CLOUD = new Identifier("discman", "textures/effect/gold_cloud.png");
     private final WeakHashMap<AbstractClientPlayerEntity, CoatMotion> coats = new WeakHashMap<>();
 
     private static final class CoatMotion {
@@ -188,22 +185,13 @@ public final class PassiveArmorFeature extends FeatureRenderer<AbstractClientPla
     private static void clouds(Paint p, MatrixStack m, ModelPart body, int stage, float age) {
         m.push();
         body.rotate(m);
-        var inverse = m.peek().getPositionMatrix().copy();
-        var view = new Vector4f(0, 0, 0, 1);
-        if (inverse.invert()) view.transform(inverse);
-        Vec3d camera = new Vec3d(view.getX(), view.getY(), view.getZ());
         for (int i = 0; i < stage + 2; i++) {
             double angle = i * 2.399 + age * (.019 + i % 2 * .013);
             double breath = Math.sin(age * .079 + i * 2.16);
-            double radius = .51 + .086 * breath + stage * .03;
-            double height = .54 - i % 3 * .35 + Math.sin(age * .048 + i) * .16;
+            double radius = .52 + .084 * breath + stage * .027;
+            double height = .62 - i % 3 * .39 + Math.sin(age * .048 + i) * .135;
             Vec3d center = new Vec3d(Math.cos(angle) * radius, height, Math.sin(angle) * radius);
-            Vec3d facing = camera.subtract(center).normalize();
-            Vec3d right = UP.crossProduct(facing).normalize().multiply(.228 + .063 * breath + stage * .028);
-            Vec3d up = facing.crossProduct(right).multiply(.68);
-            p.textureQuad(GOLD_CLOUD, true, center.subtract(right).add(up), center.add(right).add(up),
-                    center.add(right).subtract(up), center.subtract(right).subtract(up), 0, 0, 1, 1,
-                    0xFFFFFF, (int) (188 + 32 * breath));
+            GoldClouds.pocket(p, center, .207 + stage * .028, angle - .9, i, age);
         }
         m.pop();
     }

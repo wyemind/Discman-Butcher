@@ -29,6 +29,9 @@ import net.minecraft.util.math.Vec3f;
 public final class Skills {
     public static final Identifier KEY = new Identifier("discman", "skill");
     public static final Identifier CINE = new Identifier("discman", "cine");
+    private static final int MIDAS_WINDUP = 77;
+    public static final int MIDAS_IMPACT_AGE = 93;
+    private static final int MIDAS_IMPACT = MIDAS_WINDUP + MIDAS_IMPACT_AGE;
     public static final int COPPER = 2, AMETHYST = 0, GOLD = 3; // номера в Discman.DISCS
 
     static class Cast {
@@ -280,14 +283,19 @@ public final class Skills {
                 float yaw = (float) Math.toDegrees(Math.atan2(d.z, d.x)) - 90;
                 double height = t < 60 ? t / 10.0 : t < 190 ? 6 : Math.max(0, 6 - (t - 190) / 4.0);
                 move(p, c.start.add(0, height, 0), yaw);
-                if (t == 95) c.prop = fx(p, FxEntity.MIDAS_HAND, c.target.getPos(), c.target.getId(), 125);
-                if (t <= 170 && c.prop != null && c.target.isAlive()) {
+                if (t == MIDAS_WINDUP) c.prop = fx(p, FxEntity.MIDAS_HAND, c.target.getPos(), c.target.getId(), 140);
+                if (t <= MIDAS_IMPACT && c.prop != null && c.target.isAlive()) {
                     c.prop.setPosition(c.target.getX(), c.target.getY(), c.target.getZ());
-                    c.prop.aim(yaw, 0, 0);
+                    c.prop.aim(yaw + 17, 0, 0);
                 }
                 if (t % 12 == 0 && t < 60) sound(p, SoundEvents.BLOCK_ANVIL_LAND, 0.6f);
-                if (t == 100) sound(p, SoundEvents.BLOCK_BEACON_ACTIVATE, 0.6f);
-                if (t == 170) {
+                int assembly = t - MIDAS_WINDUP;
+                if (assembly == 24 || assembly == 34 || assembly == 48 || assembly == 61 || assembly == 70) {
+                    Vec3d at = c.target.getPos();
+                    w.playSound(null, at.x, at.y, at.z, SoundEvents.BLOCK_CHAIN_PLACE,
+                            p.getSoundCategory(), .75f, 1.53f - assembly * .009f);
+                }
+                if (t == MIDAS_IMPACT) {
                     Vec3d at = c.target.getPos();
                     Skills2.finish(p, c.target, 110);
                     for (LivingEntity e : targets(p, new Box(at, at).expand(4.5)))
