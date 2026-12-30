@@ -11,12 +11,14 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.tag.FluidTags;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.MathHelper;
 
 public final class PassiveArmor {
     public static final Identifier BEAT = new Identifier("discman", "copper_beat");
     public static final double JUMP_SPEED = .74;
     public static final int SHIELD = 0, GOLD = 4, WATER = 6, ICE = 11, HEAT = 16, JUMP = 26;
     private static final int SHIELD_TICKS = 240, WATER_TICKS = 3600;
+    private static final int FROST_TICKS = 100, FROST_CONTACT_GRACE = 12;
 
     public interface Holder {
         PassiveArmor discman$passives();
@@ -32,8 +34,7 @@ public final class PassiveArmor {
     private boolean jumped;
     private int copperBeat, lastBeat = -100, lastStrikeBeat;
     private UUID lastTarget, beatSource;
-    private double lastX, lastZ;
-    private int walkedUntil;
+    private int frostContactGrace;
 
     public static int visual(PlayerEntity player) { return ((Holder) player).discman$visual(); }
     public static int halo(PlayerEntity player) { return ((Holder) player).discman$halo(); }
@@ -112,10 +113,36 @@ public final class PassiveArmor {
     }
 
     public static boolean atSurface(PlayerEntity player, boolean lava) {
+        if (!lava) {
+            double edge = player.getWidth() * .43;
+            double x = player.getX(), y = player.getY(), z = player.getZ();
+            return hasWaterContact(player, x, y, z)
+                    || hasWaterContact(player, x - edge, y, z - edge)
+                    || hasWaterContact(player, x - edge, y, z + edge)
+                    || hasWaterContact(player, x + edge, y, z - edge)
+                    || hasWaterContact(player, x + edge, y, z + edge);
+        }
         BlockPos at = new BlockPos(player.getX(), player.getY() - .16, player.getZ());
         var fluid = player.world.getFluidState(at);
-        if (!fluid.isIn(lava ? FluidTags.LAVA : FluidTags.WATER) || !player.world.getFluidState(at.up()).isEmpty()) return false;
+        if (!fluid.isIn(FluidTags.LAVA) || !player.world.getFluidState(at.up()).isEmpty()) return false;
         return Math.abs(player.getY() - at.getY() - fluid.getHeight(player.world, at)) < .24;
+    }
+
+    private static boolean hasWaterContact(PlayerEntity player, double x, double feet, double z) {
+        double surface = waterSurface(player, x, z);
+        return Math.abs(feet - surface) <= .34;
+    }
+
+    public static double waterSurface(PlayerEntity player, double x, double z) {
+        double feet = player.getY();
+        int bottom = MathHelper.floor(feet - .42);
+        for (int y = MathHelper.floor(feet + .08); y >= bottom; y--) {
+            BlockPos pos = new BlockPos(x, y, z);
+            var fluid = player.world.getFluidState(pos);
+            if (fluid.isIn(FluidTags.WATER) && !player.world.getFluidState(pos.up()).isIn(FluidTags.WATER))
+                return y + fluid.getHeight(player.world, pos);
+        }
+        return Double.NaN;
     }
 
     static void tick(ServerPlayerEntity player) {
@@ -123,7 +150,7 @@ public final class PassiveArmor {
         PassiveArmor state = get(player);
         if (!player.isAlive() || player.isSpectator()) {
             state.shield = 0;
-            state.hits = state.wet = state.frost = state.heat = 0;
+            state.hits = state.wet = state.frost = state.heat = state.frostContactGrace = 0;
             state.soakedUntil = state.jumpUntil = 0;
             state.jumped = false;
             state.lastTarget = null;
@@ -144,14 +171,18 @@ public final class PassiveArmor {
         int wetTarget = lapis ? Math.min(31, Math.max(0, (state.soakedUntil - now + 2) / 3)) : 0;
         state.wet += Integer.compare(wetTarget, state.wet);
 
-        double dx = player.getX() - state.lastX, dz = player.getZ() - state.lastZ;
-        double step = dx * dx + dz * dz;
-        state.lastX = player.getX();
-        state.lastZ = player.getZ();
-        if (step > .0005 && step < 4) state.walkedUntil = now + 4;
-        boolean walkingOnWater = DiscArmor.hasPassive(player, Skills2.DIAMOND) && atSurface(player, false)
-                && !player.isSneaking() && !player.hasVehicle() && now < state.walkedUntil;
-        state.frost = walkingOnWater ? Math.min(200, state.frost + 1) : Math.max(0, state.frost - 1);
+        boolean diamond = DiscArmor.hasPassive(player, Skills2.DIAMOND);
+        if (!diamond) {
+            state.frost = state.frostContactGrace = 0;
+        } else if (!player.isSneaking() && !player.hasVehicle() && !player.getAbilities().flying
+                && atSurface(player, false)) {
+            state.frost = Math.min(FROST_TICKS, state.frost + 1);
+            state.frostContactGrace = FROST_CONTACT_GRACE;
+        } else if (state.frostContactGrace > 0) {
+            state.frostContactGrace--;
+        } else {
+            state.frost = Math.max(0, state.frost - 1);
+        }
         boolean netherite = DiscArmor.hasPassive(player, Skills2.NETHERITE);
         if (!netherite) state.heat = state.jumpUntil = 0;
         else if (player.isInLava() || atSurface(player, true)) state.heat = Math.min(160, state.heat + 2);
@@ -168,7 +199,8 @@ public final class PassiveArmor {
         }
         int displayedShield = (int) Math.ceil(state.shield);
         int trail = Math.max(0, (state.jumpUntil - now + 1) / 2);
-        holder.discman$visual(displayedShield | gold << GOLD | state.wet << WATER | (state.frost * 31 / 200) << ICE
+        int ice = (state.frost * 31 + FROST_TICKS - 1) / FROST_TICKS;
+        holder.discman$visual(displayedShield | gold << GOLD | state.wet << WATER | ice << ICE
                 | (state.heat * 31 / 160) << HEAT | trail << JUMP);
     }
 }

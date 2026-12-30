@@ -20,7 +20,7 @@ final class PassiveLegArmor {
             if (grow <= 0) continue;
             double foot = .753 - layer * .162;
             double tip = foot - (.115 + .124 * grow);
-            double radius = .123 + grow * (.074 - layer * .003);
+            double radius = (layer == 0 ? .191 : .151) + grow * (.051 - layer * .003);
             double crest = radius + .053 * grow;
             for (int facet = 0; facet < 6; facet++) {
                 double a = facet * TAU / 6 - Math.PI / 2 + side * (.09 + layer * .15);

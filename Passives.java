@@ -2,6 +2,7 @@ package discman.client;
 
 import discman.GolemEntity;
 import discman.DiscArmor;
+import discman.PassiveArmor;
 import discman.Skills2;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -32,20 +33,23 @@ final class Passives {
         if ((!water && !lava) || p.hasVehicle() || p.getAbilities().flying || p.isSpectator() || !p.isAlive()) return;
 
         Vec3d v = p.getVelocity();
-        // ищем поверхность нужной жидкости у ног или чуть ниже
-        for (double offset : new double[]{0.05, -0.2}) {
-            BlockPos at = new BlockPos(p.getX(), p.getY() + offset, p.getZ());
-            var fluid = c.world.getFluidState(at);
-            if (p.isSneaking() || !(water && fluid.isIn(FluidTags.WATER) || lava && fluid.isIn(FluidTags.LAVA))) continue;
-            if (!c.world.getFluidState(at.up()).isEmpty()) continue;
-            double surface = at.getY() + fluid.getHeight(c.world, at) + 0.002;
-            if (p.getY() > surface + 0.05 || v.y > 0.05) continue;
-            p.setPosition(p.getX(), surface, p.getZ());
-            p.setVelocity(v.x, jump ? 0.42 : 0, v.z);
-            p.setOnGround(true);
-            p.fallDistance = 0;
-            used = false;
-            return;
+        if (water && !p.isSneaking()) {
+            double surface = PassiveArmor.waterSurface(p, p.getX(), p.getZ()) + .002;
+            if (p.getY() <= surface + .05 && v.y <= .05) {
+                standOnFluid(p, v, surface, jump);
+                return;
+            }
+        }
+        if (lava && !p.isSneaking()) {
+            for (double offset : new double[]{0.05, -0.2}) {
+                BlockPos at = new BlockPos(p.getX(), p.getY() + offset, p.getZ());
+                var fluid = c.world.getFluidState(at);
+                if (!fluid.isIn(FluidTags.LAVA) || !c.world.getFluidState(at.up()).isEmpty()) continue;
+                double surface = at.getY() + fluid.getHeight(c.world, at) + .002;
+                if (p.getY() > surface + .05 || v.y > .05) continue;
+                standOnFluid(p, v, surface, jump);
+                return;
+            }
         }
         // незерит: если всё же провалился в лаву, всплываем наверх
         if (lava && p.isInLava() && !p.isSneaking()) {
@@ -58,6 +62,14 @@ final class Passives {
             p.setVelocity(v.x, discman.PassiveArmor.JUMP_SPEED, v.z);
             DiscmanClient.send(6);
         }
+    }
+
+    private static void standOnFluid(ClientPlayerEntity player, Vec3d velocity, double surface, boolean jump) {
+        player.setPosition(player.getX(), surface, player.getZ());
+        player.setVelocity(velocity.x, jump ? .42 : 0, velocity.z);
+        player.setOnGround(true);
+        player.fallDistance = 0;
+        used = false;
     }
 
     static void golemJump(MinecraftClient c) {
