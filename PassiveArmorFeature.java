@@ -70,11 +70,6 @@ public final class PassiveArmorFeature extends FeatureRenderer<AbstractClientPla
             matrices.pop();
         }
         if (gold > 0) clouds(paint, matrices, model.body, gold, age);
-        if (gold >= 2) {
-            giltHand(paint, matrices, model.leftArm, 1, gold, age);
-            giltHand(paint, matrices, model.rightArm, -1, gold, age);
-        }
-        if (gold == 3) cuff(paint, matrices, model.body, .28, .235, gold);
         if (emerald != 0) EmeraldHaloRenderer.render(paint, matrices, emerald, age, delta);
         if (ice > .02f) {
             PassiveLegArmor.ice(paint, matrices, model.leftLeg, ice, age, 1);
@@ -193,40 +188,6 @@ public final class PassiveArmorFeature extends FeatureRenderer<AbstractClientPla
             Vec3d center = new Vec3d(Math.cos(angle) * radius, height, Math.sin(angle) * radius);
             GoldClouds.pocket(p, center, .159 + stage * .021, angle - .9, i, age);
         }
-        m.pop();
-    }
-
-    private static void giltHand(Paint p, MatrixStack matrices, ModelPart arm, int side, int stage, float age) {
-        matrices.push();
-        arm.rotate(matrices);
-        int metal = 0xC08842, shadow = 0x664026;
-        int trim = Paint.mix(0xE2A752, 0xFFF0B7, .32 + .23 * Math.sin(age * .076 + side));
-        // Two shallow shells follow the faces of the glove, with the original joint free to swing.
-        for (int face : new int[]{-1, 1}) {
-            p.box(-side * .045, .526, face * .152, .284, .158, .068, shadow);
-            p.box(-side * .046, .54, face * .184, .242, .132, .024, metal);
-            p.box(-side * .046, .489, face * .199, .232, .026, .016, trim);
-            for (int i = 0; i < 4; i++) {
-                double x = -.129 + i * .058 - side * .016;
-                p.box(x, .605, face * .175, .050, .059 - Math.abs(i - 1.5) * .007, .057, metal);
-                p.box(x, .607, face * .204, .038, .017, .014, trim);
-            }
-            if (stage == 3) {
-                p.box(-side * .045, .438, face * .158, .193, .069, .045, metal);
-                p.box(-side * .045, .422, face * .181, .161, .018, .013, trim);
-            }
-        }
-        p.box(side * .101, .545, .035, .051, .10, .145, metal);
-        p.box(-side * .172, .537, .033, .040, .122, .172, shadow);
-        matrices.pop();
-    }
-
-    private static void cuff(Paint p, MatrixStack m, ModelPart arm, double y, double radius, int stage) {
-        m.push();
-        arm.rotate(m);
-        for (int i = 0; i < 2; i++)
-            p.tube(new Vec3d(0, y + i * .102, 0), new Vec3d(0, y + i * .102 + .066, 0),
-                    radius + .014, radius + .019, 8, i == 0 && stage == 3 ? 0xFFF2BD : 0xEAB04D, 223, false);
         m.pop();
     }
 

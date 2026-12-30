@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parent
 RUNTIME = ROOT / "runtime"
 NAME = "rhythm_armor"
-SIZE = 128
+WIDTH, HEIGHT = 128, 256
 FACES = ("north", "east", "south", "west", "up", "down")
 METALS = {
     "steel": (98, 116, 128),
@@ -22,31 +22,54 @@ METALS = {
     "brass": (169, 110, 53),
     "light": (244, 250, 255),
 }
-texture = Image.new("RGBA", (SIZE, SIZE), (255, 255, 255, 255))
-texels = ImageDraw.Draw(texture)
+# These rows are used only by existing plates which can change finish.
+GILDING = {
+    ("hands", "steel"): (216, 159, 73),
+    ("hands", "slate"): (175, 114, 46),
+    ("trim", "steel"): (193, 128, 53),
+}
+BASE_ROWS = {name: index for index, name in enumerate(METALS)}
+GOLD_ROWS = {finish: len(METALS) + index for index, finish in enumerate(GILDING)}
 
 
 def shade(rgb, brightness):
     return tuple(min(255, max(0, round(ch * brightness))) for ch in rgb)
 
 
-for row, (material, rgb) in enumerate(METALS.items()):
-    for col, direction in enumerate(FACES):
+def paint_row(ink, row, rgb, unshaded=False):
+    for col, tone in enumerate((1.03, .86, 1, .91, 1.16, .69)):
         start_x, start_y = col * 16, row * 16
-        tone = (1.03, .86, 1, .91, 1.16, .69)[col]
         for y in range(16):
             for x in range(16):
                 grain = ((x * 53 + y * 137 + x * y * 17 + row * 11) % 29 - 14) / 157
                 light = tone * (.97 + .18 * (1 - y / 15) + grain)
-                if material != "light":
+                if not unshaded:
                     if y < 2 or x == 0:
                         light *= 1.18
                     if y >= 14 or x == 15:
                         light *= .67
                     if (x + 2 * y + row) % 43 == 7:
                         light *= .77
-                texels.point((start_x + x, start_y + y), shade(rgb, light) + (255,))
+                ink.point((start_x + x, start_y + y), shade(rgb, light) + (255,))
+
+
+texture = Image.new("RGBA", (WIDTH, HEIGHT), (255, 255, 255, 255))
+texels = ImageDraw.Draw(texture)
+for material, rgb in METALS.items():
+    paint_row(texels, BASE_ROWS[material], rgb, material == "light")
 texels.rectangle((0, 0, 1, 1), fill="white")  # Mount meshes sample the white texel.
+for finish, material in GILDING:
+    y = BASE_ROWS[material] * 16
+    texture.paste(texture.crop((0, y, 16 * len(FACES), y + 16)), (0, GOLD_ROWS[finish, material] * 16))
+
+gold_textures = {}
+for variant, finishes in (("gilded_hands", {"hands"}), ("gilded_trim", {"hands", "trim"})):
+    gold = texture.copy()
+    ink = ImageDraw.Draw(gold)
+    for (finish, material), rgb in GILDING.items():
+        if finish in finishes:
+            paint_row(ink, GOLD_ROWS[finish, material], rgb)
+    gold_textures[variant] = gold
 
 bones = {}
 
@@ -58,8 +81,8 @@ def bone(name, pivot, parent=None):
     return name
 
 
-def part(group, label, material, origin, size, rotation=0):
-    row = list(METALS).index(material)
+def part(group, label, material, origin, size, rotation=0, gilding=None):
+    row = BASE_ROWS[material] if gilding is None else GOLD_ROWS[gilding, material]
     uv = {face: {"uv": [col * 16 + 1, row * 16 + 1], "uv_size": [14, 14]}
           for col, face in enumerate(FACES)}
     cube = {"origin": list(origin), "size": list(size), "uv": uv}
@@ -101,7 +124,7 @@ for side in (-1, 1):
 part(body, "Undersuit", "carbon", (-4.12, 12.02, -2.13), (8.24, 11.80, 4.53))
 part(body, "Collar", "steel", (-3.55, 22.88, -2.74), (7.10, .93, 5.34))
 part(body, "Sternum socket", "slate", (-1.65, 16.03, -3.10), (3.30, 5.92, 1.05))
-part(body, "Sternum frame", "steel", (-1.26, 18.71, -3.48), (2.52, 2.57, .80))
+part(body, "Sternum frame", "steel", (-1.26, 18.71, -3.48), (2.52, 2.57, .80), gilding="trim")
 part(body, "Power cell", "carbon", (-.86, 18.97, -3.64), (1.72, 2.05, .40))
 lamp(body, "sternum", 1, (-.41, 19.22, -3.74), (.82, 1.57, .25))
 for side in (-1, 1):
@@ -173,12 +196,12 @@ for side, name in ((-1, "Right"), (1, "Left")):
     part(arm, "Shoulder face", "slate", (x - 1.74, 20.29, -2.75), (3.48, 1.66, .64), side * 10)
     lamp(arm, f"arm_{name}", 1, (x - 1.39, 21.05, -2.88), (2.78, .35, .28))
     part(arm, "Servo cable", "copper", (side * 8.16 - .31, 17.1, -1.33), (.62, 4.46, .71), side * -9)
-    part(arm, "Arm cuff", "steel", (x - 2.30, 17.44, -2.4), (4.60, 1.45, 4.68))
+    part(arm, "Arm cuff", "steel", (x - 2.30, 17.44, -2.4), (4.60, 1.45, 4.68), gilding="trim")
     part(arm, "Forearm shell", "gunmetal", (x - 2.37, 13.43, -2.50), (4.74, 4.02, 4.92))
-    part(arm, "Forearm blade", "slate", (x - 1.68, 14.15, -2.79), (3.36, 2.69, .58), side * -12)
+    part(arm, "Forearm blade", "slate", (x - 1.68, 14.15, -2.79), (3.36, 2.69, .58), side * -12, gilding="hands")
     lamp(arm, f"gauntlet_{name}", 3, (x - .20, 14.79, -3.02), (.40, 1.42, .24))
     for j in range(4):
-        part(arm, "Gauntlet knuckle", "steel", (x - 2.06 + j * 1.04, 12.20 + (j % 2) * .17, -2.52), (.91, 1.03, 1.23))
+        part(arm, "Gauntlet knuckle", "steel", (x - 2.06 + j * 1.04, 12.20 + (j % 2) * .17, -2.52), (.91, 1.03, 1.23), gilding="hands")
 
     x = side * 1.99
     leg = bone(f"armor{name}Leg", (x, 12, 0))
@@ -210,9 +233,11 @@ def dump(path, content):
 
 texture_path = RUNTIME / "textures" / f"{NAME}.png"
 texture.save(texture_path, optimize=True)
+for variant, gold in gold_textures.items():
+    gold.save(RUNTIME / "textures" / f"{NAME}.{variant}.png", optimize=True)
 geo = [{**data, "cubes": [cube for _, cube in data["cubes"]]} for data in bones.values()]
 dump(RUNTIME / "geo" / f"{NAME}.geo.json", {"format_version": "1.12.0", "minecraft:geometry": [{
-    "description": {"identifier": f"geometry.{NAME}", "texture_width": SIZE, "texture_height": SIZE,
+    "description": {"identifier": f"geometry.{NAME}", "texture_width": WIDTH, "texture_height": HEIGHT,
                     "visible_bounds_width": 3, "visible_bounds_height": 3, "visible_bounds_offset": [0, 1, 0]},
     "bones": geo,
 }]})
@@ -246,10 +271,10 @@ for name, data in bones.items():
         roots.append(outliner[name])
 
 dump(ROOT / "blockbench" / f"{NAME}.bbmodel", {"meta": {"format_version": "5.0", "model_format": "bedrock", "box_uv": False},
-    "name": "Rhythm Armor", "model_identifier": f"discman.{NAME}", "resolution": {"width": SIZE, "height": SIZE},
+    "name": "Rhythm Armor", "model_identifier": f"discman.{NAME}", "resolution": {"width": WIDTH, "height": HEIGHT},
     "elements": elements, "groups": list(groups.values()), "outliner": roots, "animations": [],
-    "textures": [{"name": f"{NAME}.png", "id": "0", "uuid": uid("texture"), "width": SIZE, "height": SIZE,
-                  "uv_width": SIZE, "uv_height": SIZE, "visible": True, "internal": True,
+    "textures": [{"name": f"{NAME}.png", "id": "0", "uuid": uid("texture"), "width": WIDTH, "height": HEIGHT,
+                  "uv_width": WIDTH, "uv_height": HEIGHT, "visible": True, "internal": True,
                   "source": "data:image/png;base64," + base64.b64encode(texture_path.read_bytes()).decode()}]})
 
 # Inventory artwork uses the same silhouette and trims as the worn set.

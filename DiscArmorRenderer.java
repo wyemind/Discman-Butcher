@@ -25,6 +25,8 @@ import software.bernie.geckolib3.util.RenderUtils;
 final class DiscArmorRenderer extends GeoArmorRenderer<DiscArmor> {
     private static final Identifier MODEL = new Identifier("discman", "geo/rhythm_armor.geo.json");
     private static final Identifier TEXTURE = new Identifier("discman", "textures/entity/rhythm_armor.png");
+    private static final Identifier GILDED_HANDS = new Identifier("discman", "textures/entity/rhythm_armor.gilded_hands.png");
+    private static final Identifier GILDED_TRIM = new Identifier("discman", "textures/entity/rhythm_armor.gilded_trim.png");
     private static final Identifier ANIMATION = new Identifier("discman", "animations/rhythm_armor.animation.json");
     private static final float DISC_SCALE = 1.53f;
     private DiscPlayer.DriveLights signal;
@@ -47,6 +49,15 @@ final class DiscArmorRenderer extends GeoArmorRenderer<DiscArmor> {
         if (entity.isInvisible()) return;
         signal = entity == MinecraftClient.getInstance().player ? DiscPlayer.localLights() : DiscPlayer.lights(entity.getMainHandStack());
         super.render(matrices, buffers, stack, entity, slot, light, model);
+    }
+
+    @Override public Identifier getTextureLocation(DiscArmor item) {
+        if (item != DiscArmor.CHESTPLATE || !(entityLiving instanceof PlayerEntity player)) return TEXTURE;
+        return switch (PassiveArmor.level(PassiveArmor.visual(player), PassiveArmor.GOLD)) {
+            case 2 -> GILDED_HANDS;
+            case 3 -> GILDED_TRIM;
+            default -> TEXTURE;
+        };
     }
 
     @Override public void renderCubesOfBone(GeoBone bone, MatrixStack matrices, VertexConsumer buffer, int packedLight,
