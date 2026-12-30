@@ -1,6 +1,7 @@
 package discman.client;
 
 import discman.Discman;
+import discman.DiscDevices;
 import discman.DiscArmor;
 import discman.SawAudio;
 import discman.SawGrapple;
@@ -9,6 +10,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.BuiltinItemRendererRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
@@ -33,6 +35,10 @@ public class DiscmanClient implements ClientModInitializer {
         ScreenRegistry.register(Discman.HANDLER, DiscScreen::new);
         ScreenRegistry.register(DiscArmor.HANDLER, ArmorDiscScreen::new);
         DiscArmorRenderer.register();
+        BlockEntityRendererRegistry.register(DiscDevices.DEVICE, DiscDeviceRenderer::new);
+        ClientTickEvents.END_CLIENT_TICK.register(DiscCompanions::tick);
+        WorldRenderEvents.AFTER_ENTITIES.register(DiscCompanions::world);
+        HudRenderCallback.EVENT.register(DiscCompanions::hud);
         HudRenderCallback.EVENT.register(RhythmHud::render);
         WorldRenderEvents.START.register(context -> {
             DiscPlayer.updateVisuals();

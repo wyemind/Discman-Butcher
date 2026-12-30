@@ -24,6 +24,25 @@ lang = {"item.discman.discman_butcher": "Discman Butcher", "key.discman.track": 
 lang.update({f"item.discman.disc_{k}": v + " диск" for k, v in NAMES.items()})
 lang["effect.discman.gold_statue"] = "Позолота Мидаса"
 armor_text = {
+    "block.discman.disc_stand": ("Коллекционный стенд", "Disc Collection Stand"),
+    "block.discman.disc_projector": ("Дисковый проектор", "Disc Projector"),
+    "item.discman.shoulder_player": ("Наплечный плеер", "Shoulder Player"),
+    "item.discman.shoulder_record": ("Попутчик: %s", "Companion: %s"),
+    "message.discman.shoulder_hint": ("Shift + ПКМ с диском в другой руке; носи плеер во второй руке",
+                                     "Sneak + use with a disc in the other hand; carry the player offhand"),
+    "message.discman.display_occupied": ("Ячейка занята. Shift + ПКМ пустой рукой — достать диск",
+                                        "Slot occupied. Sneak + use with an empty hand to eject."),
+    "message.discman.display_active": ("Выбран %s", "Selected %s"),
+    "message.discman.display_off": ("Выключен", "Powered off"),
+    "message.discman.projector_hint": ("Вставь диск или поставь рядом полный стенд",
+                                      "Insert a disc or place a complete stand next to the projector"),
+    "hud.discman.companion.amethyst": ("Проход", "Passage"),
+    "hud.discman.companion.diamond": ("Открытая руда", "Exposed ore"),
+    "hud.discman.companion.copper": ("Неактивный провод", "Unpowered wire"),
+    "hud.discman.companion.gold": ("Золото", "Gold"),
+    "hud.discman.companion.netherite": ("Лава", "Lava"),
+    "hud.discman.companion.lapis": ("Воздух", "Air"),
+    "hud.discman.companion.emerald": ("Житель", "Villager"),
     "item.discman.rhythm_helmet": ("Шлем Discman", "Rhythm Helmet"),
     "item.discman.rhythm_chestplate": ("Кираса Discman", "Rhythm Chestplate"),
     "item.discman.rhythm_leggings": ("Поножи Discman", "Rhythm Leggings"),
@@ -181,6 +200,80 @@ for name, (item, color) in CENTER.items():
                     "firstperson_lefthand": view(7, -25, -8, [1, 2, 0], .75),
                     "thirdperson_righthand": view(0, -18, 0, [0, 3, 0], .75),
                     "thirdperson_lefthand": view(0, -18, 0, [0, 3, 0], .75)}}))
+
+# Hardware models use authored boxes and tiled, shaded metal.
+DEVICE_PALETTE = {
+    "case": (46, 55, 74),
+    "frame": (77, 97, 113),
+    "inset": (21, 31, 47),
+    "brass": (147, 94, 44),
+    "lamp": (75, 186, 183),
+}
+for material, tone in DEVICE_PALETTE.items():
+    def metal(u, v, tone=tone):
+        x, y = round(u * 15), round(v * 15)
+        k = (.98 + .23 * (1 - v) + ((x * 19 + y * 31 + x * y * 7) % 17 - 8) * .007)
+        if x == 0 or y == 0:
+            k *= 1.23
+        if x == 15 or y >= 14:
+            k *= .71
+        return (*[min(255, round(channel * k)) for channel in tone], 255)
+    effect_texture("block/device_" + material, 16, 16, metal)
+
+def cuboid(x, y, z, width, height, depth, material):
+    return {"from": [x, y, z], "to": [x + width, y + height, z + depth],
+            "faces": {face: {"texture": "#" + material} for face in
+                      ("north", "south", "east", "west", "up", "down")}}
+
+def device_model(name, boxes):
+    model = {"textures": {"particle": "#case", **{m: "discman:block/device_" + m for m in DEVICE_PALETTE}},
+             "elements": boxes}
+    put(A + f"models/block/{name}.json", json.dumps(model))
+
+def panel_edges():
+    return [cuboid(0, 0, 0, 16, 16, 1, "case"),
+            cuboid(0, 0, 1, 16, 2, 4, "frame"), cuboid(0, 14, 1, 16, 2, 4, "frame"),
+            cuboid(0, 2, 1, 2, 12, 4, "frame"), cuboid(14, 2, 1, 2, 12, 4, "frame"),
+            cuboid(2, 2, 4, 12, .5, 1.25, "brass"), cuboid(2, 13.5, 4, 12, .5, 1.25, "brass")]
+
+device_model("disc_stand", panel_edges() + [
+    cuboid(2, 2, 1, 12, 12, 2, "inset"), cuboid(2, 7.7, 3, 12, .6, .75, "frame"),
+    cuboid(.5, 4, 4.9, .55, 8, .25, "lamp"), cuboid(15, 4, 4.9, .55, 8, .25, "lamp")])
+device_model("disc_projector_wall", panel_edges() + [
+    cuboid(1, 2.5, 4.9, .55, 11, .33, "lamp"), cuboid(14.5, 2.5, 4.9, .55, 11, .33, "lamp"),
+    cuboid(5.5, .4, 5, 5, .8, .35, "case"), cuboid(6.6, .6, 5.34, 2.8, .4, .11, "lamp")])
+device_model("disc_projector", [
+    cuboid(2, 0, 2, 12, 1, 12, "inset"), cuboid(1, 1, 1, 14, 2.5, 14, "case"),
+    cuboid(2, 3.5, 2, 12, .6, 12, "frame"), cuboid(4, 4.1, 4, 8, .4, 8, "inset"),
+    cuboid(6, 4.5, 6, 4, .5, 4, "lamp"), cuboid(3, 1.4, 15, 10, .45, .2, "brass"),
+    cuboid(6, 2.2, 15, 4, .55, .25, "lamp")])
+device_model("shoulder_player", [
+    cuboid(4, 3, 6, 8, 10, 4, "case"), cuboid(4.5, 3, 10, 7, 9.5, .6, "frame"),
+    cuboid(6, 6.7, 10.6, 4, 4, .4, "inset"), cuboid(7, 7.7, 11, 2, 2, .35, "lamp"),
+    cuboid(6, 4.5, 10.65, 4, .55, .3, "brass"), cuboid(10, 12, 7, 1, 3, 1, "brass")])
+for name in ("disc_stand", "disc_projector"):
+    variants = {}
+    for facing, rotation in (("south", 0), ("west", 90), ("north", 180), ("east", 270)):
+        for attached in ("true", "false"):
+            model = name + ("_wall" if name == "disc_projector" and attached == "true" else "")
+            variants[f"attached={attached},facing={facing}"] = {"model": "discman:block/" + model, "y": rotation}
+    put(A + f"blockstates/{name}.json", json.dumps({"variants": variants}))
+    put(R + f"data/discman/loot_tables/blocks/{name}.json", json.dumps({"type": "minecraft:block", "pools": [
+        {"rolls": 1, "entries": [{"type": "minecraft:item", "name": "discman:" + name}],
+         "conditions": [{"condition": "minecraft:survives_explosion"}]}]}))
+    put(A + f"models/item/{name}.json", json.dumps({"parent": "discman:block/" + name}))
+put(A + "models/item/shoulder_player.json", json.dumps({"parent": "discman:block/shoulder_player",
+    "display": {"gui": view(24, 215, 0, [0, 0, 0], 1.1), "ground": view(0, 0, 0, [0, 2, 0], .65),
+                "firstperson_righthand": view(0, 190, 0, [0, 1, 0], .82),
+                "firstperson_lefthand": view(0, 190, 0, [0, 1, 0], .82),
+                "thirdperson_righthand": view(60, 90, 0, [0, 1, 0], .72),
+                "thirdperson_lefthand": view(60, 90, 0, [0, 1, 0], .72)}}))
+recipe("disc_stand", ["ICI", "RGR", "ICI"], {"I": mc("iron_ingot"), "C": mc("copper_ingot"),
+    "R": mc("redstone"), "G": mc("glass_pane")})
+recipe("disc_projector", [" G ", "ICI", "IRI"], {"G": mc("tinted_glass"), "I": mc("iron_ingot"),
+    "R": mc("redstone"), "C": mc("amethyst_shard")})
+recipe("shoulder_player", [" C ", "INI", " R "], {"C": mc("copper_ingot"), "I": mc("iron_ingot"),
+    "N": mc("note_block"), "R": mc("redstone")})
 
 # ---- модель голема из Blockbench (GeckoLib) ----
 for src, dst in (("golem.geo.json", "geo/golem.geo.json"), ("golem.animation.json", "animations/golem.animation.json"),
