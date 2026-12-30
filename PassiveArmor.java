@@ -47,13 +47,17 @@ public final class PassiveArmor {
             case Skills.GOLD -> 3 << GOLD;
             case Skills2.LAPIS -> 31 << WATER;
             case Skills2.DIAMOND -> 31 << ICE;
-            case Skills2.NETHERITE -> (31 << HEAT) | (7 << JUMP);
+            case Skills2.NETHERITE -> 31 << HEAT;
             default -> 0;
         };
     }
 
     public static int halo(PlayerEntity player) {
         return Skills.disc(player) == Skills2.EMERALD ? ((Holder) player).discman$halo() : 0;
+    }
+
+    public static int jumpPulse(PlayerEntity player) {
+        return level(((Holder) player).discman$visual(), JUMP);
     }
 
     public static boolean hidesVanillaFire(PlayerEntity player) {
@@ -128,9 +132,7 @@ public final class PassiveArmor {
         state.jumped = true;
         state.heat = Math.min(160, state.heat + 46);
         state.jumpUntil = player.getServer().getTicks() + 14;
-        if (Skills.disc(player) == Skills2.NETHERITE) {
-            Skills.fx(player, FxEntity.NETHERITE_LEAP, player.getPos().add(0, .08, 0), -1, 21);
-        }
+        Skills.fx(player, FxEntity.NETHERITE_LEAP, player.getPos().add(0, .08, 0), -1, 21);
         player.setVelocity(player.getVelocity().x, JUMP_SPEED, player.getVelocity().z);
         player.fallDistance = 0;
         player.velocityModified = true;
