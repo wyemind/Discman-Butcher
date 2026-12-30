@@ -62,10 +62,6 @@ public final class DiscArmor extends ArmorItem implements IAnimatable {
         return Discman.readDisc(contents.getCompound(SLOT_KEYS[slot]));
     }
 
-    public static ItemStack beltDisc(ItemStack armor, int pocket) {
-        return armor.isOf(CHESTPLATE) ? read(armor, RECEIVERS + pocket) : ItemStack.EMPTY;
-    }
-
     public static int disc(ItemStack armor, int slot) {
         NbtCompound contents = armor.getSubNbt(DISCS);
         return contents == null ? -1 : Discman.discIndex(contents.getCompound(SLOT_KEYS[slot]));

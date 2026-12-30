@@ -188,10 +188,10 @@ public final class PassiveArmorFeature extends FeatureRenderer<AbstractClientPla
         for (int i = 0; i < stage + 2; i++) {
             double angle = i * 2.399 + age * (.019 + i % 2 * .013);
             double breath = Math.sin(age * .079 + i * 2.16);
-            double radius = .52 + .084 * breath + stage * .027;
+            double radius = .61 + .078 * breath + stage * .023;
             double height = .62 - i % 3 * .39 + Math.sin(age * .048 + i) * .135;
             Vec3d center = new Vec3d(Math.cos(angle) * radius, height, Math.sin(angle) * radius);
-            GoldClouds.pocket(p, center, .207 + stage * .028, angle - .9, i, age);
+            GoldClouds.pocket(p, center, .159 + stage * .021, angle - .9, i, age);
         }
         m.pop();
     }

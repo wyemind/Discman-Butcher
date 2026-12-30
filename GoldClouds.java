@@ -21,8 +21,14 @@ final class GoldClouds {
 
     static void pocket(Paint paint, Vec3d position, double size, double angle, int index, float time) {
         double breath = Math.sin(time * .078 + index * 2.1);
-        draw(paint, position, size * (1 + .14 * breath), .7 + .13 * breath, .69,
-                angle, (float) (-2 + Math.cos(time * .047 + index) * 9), index, true);
+        double spread = size * (1 + .13 * breath);
+        Vec3d along = new Vec3d(Math.cos(angle), 0, -Math.sin(angle));
+        draw(paint, position.add(0, -.06 * spread, 0), spread, 1.07, .82,
+                angle, (float) (breath * 9), index, true);
+        draw(paint, position.add(along.multiply(spread * .61)).add(0, -spread * .29, 0),
+                spread * .68, 1.22, .95, angle + .65, 0, index + 1, true);
+        draw(paint, position.subtract(along.multiply(spread * .57)).add(0, spread * .11, 0),
+                spread * .55, 1.05, .91, angle - .51, 0, index + 2, true);
     }
 
     static void canopy(Paint paint, float time) {

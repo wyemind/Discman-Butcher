@@ -34,6 +34,7 @@ armor_text = {
     "screen.discman.receivers": ("Активные приёмники", "Active drives"),
     "screen.discman.belt": ("Пояс · запас", "Belt storage"),
     "screen.discman.receiver_empty": ("Приёмник даёт пассивку диска", "This drive grants its disc's passive"),
+    "screen.discman.belt_swap": ("Shift + клик — обмен с резаком", "Shift-click to swap with the saw"),
     "screen.discman.belt_inactive": ("На поясе пассивка выключена", "Passives are inactive in belt storage"),
     "message.discman.equip_chestplate": ("Надень кирасу Discman", "Equip the Rhythm Chestplate"),
     "message.discman.hold_saw": ("Возьми Discman Butcher в основную руку", "Hold Discman Butcher in your main hand"),
