@@ -13,6 +13,6 @@ public abstract class PassiveArmorFireMixin {
     @Inject(method = "doesRenderOnFire", at = @At("HEAD"), cancellable = true)
     private void discman$temperedFire(CallbackInfoReturnable<Boolean> result) {
         if ((Object) this instanceof PlayerEntity player
-                && PassiveArmor.level(PassiveArmor.visual(player), PassiveArmor.HEAT) > 0) result.setReturnValue(false);
+                && PassiveArmor.hidesVanillaFire(player)) result.setReturnValue(false);
     }
 }

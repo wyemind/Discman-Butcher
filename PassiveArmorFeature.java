@@ -31,11 +31,11 @@ public final class PassiveArmorFeature extends FeatureRenderer<AbstractClientPla
     private static final class CoatMotion {
         float water, ice, heat, time;
 
-        void sample(int state, float age) {
+        void sample(int disc, int state, float age) {
             float blend = 1 - (float) Math.exp(-Math.max(0, age - time) * .29);
-            water = MathHelper.lerp(blend, water, fraction(state, PassiveArmor.WATER));
-            ice = MathHelper.lerp(blend, ice, fraction(state, PassiveArmor.ICE));
-            heat = MathHelper.lerp(blend, heat, fraction(state, PassiveArmor.HEAT));
+            water = disc == Skills2.LAPIS ? MathHelper.lerp(blend, water, fraction(state, PassiveArmor.WATER)) : 0;
+            ice = disc == Skills2.DIAMOND ? MathHelper.lerp(blend, ice, fraction(state, PassiveArmor.ICE)) : 0;
+            heat = disc == Skills2.NETHERITE ? MathHelper.lerp(blend, heat, fraction(state, PassiveArmor.HEAT)) : 0;
             time = age;
         }
     }
@@ -49,16 +49,16 @@ public final class PassiveArmorFeature extends FeatureRenderer<AbstractClientPla
         if (player.isInvisible() || player.isSpectator() || !player.isAlive()) return;
         var model = getContextModel();
         var paint = new Paint(matrices, buffers);
+        int disc = Skills.disc(player);
         int state = PassiveArmor.visual(player);
         int hearts = (PassiveArmor.level(state, PassiveArmor.SHIELD) + 1) / 2;
         int gold = PassiveArmor.level(state, PassiveArmor.GOLD);
         CoatMotion coat = coats.computeIfAbsent(player, ignored -> new CoatMotion());
-        coat.sample(state, age);
+        coat.sample(disc, state, age);
         float water = coat.water, ice = coat.ice, heat = coat.heat;
-        boolean inLava = heat > .02f && (player.isInLava() || PassiveArmor.atSurface(player, true));
         int emerald = PassiveArmor.halo(player);
         int leap = PassiveArmor.level(state, PassiveArmor.JUMP);
-        boolean charged = DiscArmor.hasPassive(player, Skills.COPPER) && player.world.isRaining()
+        boolean charged = disc == Skills.COPPER && player.world.isRaining()
                 && DiscArmor.chest(player).isOf(DiscArmor.CHESTPLATE);
         float pulse = (player == MinecraftClient.getInstance().player
                 ? DiscPlayer.localLights() : DiscPlayer.lights(player.getMainHandStack())).pulse();
@@ -80,10 +80,8 @@ public final class PassiveArmorFeature extends FeatureRenderer<AbstractClientPla
         if (gold == 3) cuff(paint, matrices, model.body, .28, .235, gold);
         if (emerald != 0) EmeraldHaloRenderer.render(paint, matrices, emerald, age, delta);
         if (ice > .02f) {
-            if (!inLava) {
-                PassiveLegArmor.ice(paint, matrices, model.leftLeg, ice, age, 1);
-                PassiveLegArmor.ice(paint, matrices, model.rightLeg, ice, age, -1);
-            }
+            PassiveLegArmor.ice(paint, matrices, model.leftLeg, ice, age, 1);
+            PassiveLegArmor.ice(paint, matrices, model.rightLeg, ice, age, -1);
             matrices.push();
             model.head.rotate(matrices);
             iceCrown(paint, ice);
@@ -111,10 +109,8 @@ public final class PassiveArmorFeature extends FeatureRenderer<AbstractClientPla
             magma(paint, matrices, model.body, .13, .68, .205, heat, age);
             magma(paint, matrices, model.leftArm, .02, .59, .15, heat, age + 8);
             magma(paint, matrices, model.rightArm, .02, .59, .15, heat, age + 14);
-            if (ice <= .02f || inLava) {
-                PassiveLegArmor.lava(paint, matrices, model.leftLeg, heat, age + 23, 1);
-                PassiveLegArmor.lava(paint, matrices, model.rightLeg, heat, age + 29, -1);
-            }
+            PassiveLegArmor.lava(paint, matrices, model.leftLeg, heat, age + 23, 1);
+            PassiveLegArmor.lava(paint, matrices, model.rightLeg, heat, age + 29, -1);
             matrices.push();
             model.head.rotate(matrices);
             horns(paint, heat);
@@ -127,7 +123,7 @@ public final class PassiveArmorFeature extends FeatureRenderer<AbstractClientPla
     private static float fraction(int state, int field) { return PassiveArmor.level(state, field) / 31f; }
 
     private static boolean iceFloor(AbstractClientPlayerEntity player) {
-        if (!DiscArmor.hasPassive(player, Skills2.DIAMOND) || player.isSneaking() || player.hasVehicle()) return false;
+        if (Skills.disc(player) != Skills2.DIAMOND || player.isSneaking() || player.hasVehicle()) return false;
         var surface = player.world.getBlockState(new BlockPos(player.getX(), player.getY() - .18, player.getZ()));
         boolean onIce = player.isOnGround() && (surface.isOf(Blocks.ICE) || surface.isOf(Blocks.PACKED_ICE)
                 || surface.isOf(Blocks.BLUE_ICE) || surface.isOf(Blocks.FROSTED_ICE));

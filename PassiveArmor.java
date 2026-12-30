@@ -36,8 +36,30 @@ public final class PassiveArmor {
     private UUID lastTarget, beatSource;
     private int frostContactGrace;
 
-    public static int visual(PlayerEntity player) { return ((Holder) player).discman$visual(); }
-    public static int halo(PlayerEntity player) { return ((Holder) player).discman$halo(); }
+    /** Project the active passives onto the one disc whose visuals are shown. */
+    public static int visual(PlayerEntity player) {
+        return ((Holder) player).discman$visual() & visualMask(Skills.disc(player));
+    }
+
+    static int visualMask(int disc) {
+        return switch (disc) {
+            case Skills.AMETHYST -> 15 << SHIELD;
+            case Skills.GOLD -> 3 << GOLD;
+            case Skills2.LAPIS -> 31 << WATER;
+            case Skills2.DIAMOND -> 31 << ICE;
+            case Skills2.NETHERITE -> (31 << HEAT) | (7 << JUMP);
+            default -> 0;
+        };
+    }
+
+    public static int halo(PlayerEntity player) {
+        return Skills.disc(player) == Skills2.EMERALD ? ((Holder) player).discman$halo() : 0;
+    }
+
+    public static boolean hidesVanillaFire(PlayerEntity player) {
+        return level(((Holder) player).discman$visual(), HEAT) > 0;
+    }
+
     public static int level(int visual, int field) {
         return (visual >>> field) & (field == SHIELD ? 15 : field == GOLD ? 3 : field == JUMP ? 7 : 31);
     }
