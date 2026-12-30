@@ -4,6 +4,7 @@ import discman.DiscArmor;
 import discman.PassiveArmor;
 import discman.Skills;
 import discman.Skills2;
+import java.util.WeakHashMap;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.model.ModelPart;
@@ -25,6 +26,19 @@ public final class PassiveArmorFeature extends FeatureRenderer<AbstractClientPla
     private static final Vec3d UP = new Vec3d(0, -1, 0);
     private static final Vec3d DEPTH = new Vec3d(0, 0, 1);
     private static final Identifier GOLD_CLOUD = new Identifier("discman", "textures/effect/gold_cloud.png");
+    private final WeakHashMap<AbstractClientPlayerEntity, CoatMotion> coats = new WeakHashMap<>();
+
+    private static final class CoatMotion {
+        float water, ice, heat, time;
+
+        void sample(int state, float age) {
+            float blend = 1 - (float) Math.exp(-Math.max(0, age - time) * .29);
+            water = MathHelper.lerp(blend, water, fraction(state, PassiveArmor.WATER));
+            ice = MathHelper.lerp(blend, ice, fraction(state, PassiveArmor.ICE));
+            heat = MathHelper.lerp(blend, heat, fraction(state, PassiveArmor.HEAT));
+            time = age;
+        }
+    }
 
     PassiveArmorFeature(FeatureRendererContext<AbstractClientPlayerEntity, PlayerEntityModel<AbstractClientPlayerEntity>> context) {
         super(context);
@@ -38,8 +52,11 @@ public final class PassiveArmorFeature extends FeatureRenderer<AbstractClientPla
         int state = PassiveArmor.visual(player);
         int hearts = (PassiveArmor.level(state, PassiveArmor.SHIELD) + 1) / 2;
         int gold = PassiveArmor.level(state, PassiveArmor.GOLD);
-        float water = fraction(state, PassiveArmor.WATER), ice = fraction(state, PassiveArmor.ICE);
-        float heat = fraction(state, PassiveArmor.HEAT), emerald = fraction(state, PassiveArmor.TRADE);
+        CoatMotion coat = coats.computeIfAbsent(player, ignored -> new CoatMotion());
+        coat.sample(state, age);
+        float water = coat.water, ice = coat.ice, heat = coat.heat;
+        boolean inLava = heat > .02f && (player.isInLava() || PassiveArmor.atSurface(player, true));
+        int emerald = PassiveArmor.halo(player);
         int leap = PassiveArmor.level(state, PassiveArmor.JUMP);
         boolean charged = DiscArmor.hasPassive(player, Skills.COPPER) && player.world.isRaining()
                 && DiscArmor.chest(player).isOf(DiscArmor.CHESTPLATE);
@@ -61,15 +78,12 @@ public final class PassiveArmorFeature extends FeatureRenderer<AbstractClientPla
             cuff(paint, matrices, model.rightArm, .46, .14, gold);
         }
         if (gold == 3) cuff(paint, matrices, model.body, .28, .235, gold);
-        if (emerald > 0) {
-            matrices.push();
-            model.head.rotate(matrices);
-            crown(paint, -.62, emerald, age, 0x41DF90, 0xA7FFD3, 5);
-            matrices.pop();
-        }
-        if (ice > .02) {
-            frost(paint, matrices, model.leftLeg, ice);
-            frost(paint, matrices, model.rightLeg, ice);
+        if (emerald != 0) EmeraldHaloRenderer.render(paint, matrices, emerald, age, delta);
+        if (ice > .02f) {
+            if (!inLava) {
+                PassiveLegArmor.ice(paint, matrices, model.leftLeg, ice, age, 1);
+                PassiveLegArmor.ice(paint, matrices, model.rightLeg, ice, age, -1);
+            }
             matrices.push();
             model.head.rotate(matrices);
             iceCrown(paint, ice);
@@ -84,7 +98,7 @@ public final class PassiveArmorFeature extends FeatureRenderer<AbstractClientPla
             circuit(paint, matrices, model.leftLeg, .10, .70, .14, age, 5);
             circuit(paint, matrices, model.rightLeg, .10, .70, .14, age, 6);
         }
-        if (water > 0) {
+        if (water > .003f) {
             tide(paint, matrices, model.leftLeg, .75, .1, .14, water * 3, age, pulse);
             tide(paint, matrices, model.rightLeg, .75, .1, .14, water * 3, age + 9, pulse);
             float torso = water * 3 - 1;
@@ -97,8 +111,10 @@ public final class PassiveArmorFeature extends FeatureRenderer<AbstractClientPla
             magma(paint, matrices, model.body, .13, .68, .205, heat, age);
             magma(paint, matrices, model.leftArm, .02, .59, .15, heat, age + 8);
             magma(paint, matrices, model.rightArm, .02, .59, .15, heat, age + 14);
-            magma(paint, matrices, model.leftLeg, .12, .70, .137, heat, age + 23);
-            magma(paint, matrices, model.rightLeg, .12, .70, .137, heat, age + 29);
+            if (ice <= .02f || inLava) {
+                PassiveLegArmor.lava(paint, matrices, model.leftLeg, heat, age + 23, 1);
+                PassiveLegArmor.lava(paint, matrices, model.rightLeg, heat, age + 29, -1);
+            }
             matrices.push();
             model.head.rotate(matrices);
             horns(paint, heat);
@@ -205,17 +221,6 @@ public final class PassiveArmorFeature extends FeatureRenderer<AbstractClientPla
         m.pop();
     }
 
-    private static void crown(Paint p, double y, float amount, float age, int shade, int shine, int spires) {
-        double radius = .305 + .052 * amount;
-        p.ring(new Vec3d(0, y, 0), radius, .022, 0, age * .013, shade, (int) (219 * amount));
-        for (int i = 0; i < spires; i++) {
-            double a = i * 2 * Math.PI / spires + age * .014;
-            Vec3d base = new Vec3d(Math.cos(a) * radius, y + .014, Math.sin(a) * radius);
-            p.crystal(base, base.add(Math.cos(a) * .043, -amount * (.044 + (i % 3) * .032),
-                    Math.sin(a) * .043), .029 * amount, shine, (int) (219 * amount));
-        }
-    }
-
     private static void iceCrown(Paint p, float frost) {
         float band = clamp((frost - .13f) / .20f);
         if (band <= 0) return;
@@ -241,20 +246,6 @@ public final class PassiveArmorFeature extends FeatureRenderer<AbstractClientPla
     }
 
     private static float clamp(float value) { return MathHelper.clamp(value, 0, 1); }
-
-    private static void frost(Paint p, MatrixStack m, ModelPart leg, float amount) {
-        m.push();
-        leg.rotate(m);
-        Vec3d foot = new Vec3d(0, .74, 0);
-        p.tube(foot, foot.add(0, -.04 - .36 * amount, 0), .179, .140, 7, 0xA9E9FF, (int) (164 * amount), true);
-        for (int i = 0; i < 4; i++) {
-            double a = i * 1.57 + .39;
-            Vec3d root = foot.add(Math.cos(a) * .132, -.048, Math.sin(a) * .132);
-            p.crystal(root, root.add(Math.cos(a) * .032, -amount * (.073 + .034 * i),
-                    Math.sin(a) * .032), .022 + .019 * amount, 0xD6F8FF, (int) (191 * amount));
-        }
-        m.pop();
-    }
 
     private static void floe(Paint p, float frost) {
         Vec3d core = new Vec3d(0, 1.470, 0);

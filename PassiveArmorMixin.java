@@ -15,11 +15,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class PassiveArmorMixin implements PassiveArmor.Holder {
     @Unique private static final TrackedData<Integer> DISCMAN_PASSIVES =
             DataTracker.registerData(PlayerEntity.class, TrackedDataHandlerRegistry.INTEGER);
+    @Unique private static final TrackedData<Integer> DISCMAN_HALO =
+            DataTracker.registerData(PlayerEntity.class, TrackedDataHandlerRegistry.INTEGER);
     @Unique private final PassiveArmor discman$state = new PassiveArmor();
 
     @Inject(method = "initDataTracker", at = @At("TAIL"))
     private void discman$trackPassives(CallbackInfo info) {
         ((PlayerEntity) (Object) this).getDataTracker().startTracking(DISCMAN_PASSIVES, 0);
+        ((PlayerEntity) (Object) this).getDataTracker().startTracking(DISCMAN_HALO, 0);
     }
 
     @Override public PassiveArmor discman$passives() { return discman$state; }
@@ -30,5 +33,13 @@ public abstract class PassiveArmorMixin implements PassiveArmor.Holder {
 
     @Override public void discman$visual(int bits) {
         ((PlayerEntity) (Object) this).getDataTracker().set(DISCMAN_PASSIVES, bits);
+    }
+
+    @Override public int discman$halo() {
+        return ((PlayerEntity) (Object) this).getDataTracker().get(DISCMAN_HALO);
+    }
+
+    @Override public void discman$halo(int signal) {
+        ((PlayerEntity) (Object) this).getDataTracker().set(DISCMAN_HALO, signal);
     }
 }

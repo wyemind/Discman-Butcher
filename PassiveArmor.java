@@ -15,17 +15,20 @@ import net.minecraft.util.math.BlockPos;
 public final class PassiveArmor {
     public static final Identifier BEAT = new Identifier("discman", "copper_beat");
     public static final double JUMP_SPEED = .74;
-    public static final int SHIELD = 0, GOLD = 4, WATER = 6, ICE = 11, HEAT = 16, TRADE = 21, JUMP = 26;
-    private static final int SHIELD_TICKS = 240, WATER_TICKS = 3600, TRADE_TICKS = 1200;
+    public static final int SHIELD = 0, GOLD = 4, WATER = 6, ICE = 11, HEAT = 16, JUMP = 26;
+    private static final int SHIELD_TICKS = 240, WATER_TICKS = 3600;
 
     public interface Holder {
         PassiveArmor discman$passives();
         int discman$visual();
         void discman$visual(int bits);
+        int discman$halo();
+        void discman$halo(int signal);
     }
 
     private float shield;
-    private int hits, shieldUntil, soakedUntil, wet, frost, heat, tradeUntil, crown, jumpUntil;
+    private int hits, shieldUntil, soakedUntil, wet, frost, heat, jumpUntil;
+    private final EmeraldHalo emeraldHalo = new EmeraldHalo();
     private boolean jumped;
     private int copperBeat, lastBeat = -100, lastStrikeBeat;
     private UUID lastTarget, beatSource;
@@ -33,6 +36,7 @@ public final class PassiveArmor {
     private int walkedUntil;
 
     public static int visual(PlayerEntity player) { return ((Holder) player).discman$visual(); }
+    public static int halo(PlayerEntity player) { return ((Holder) player).discman$halo(); }
     public static int level(int visual, int field) {
         return (visual >>> field) & (field == SHIELD ? 15 : field == GOLD ? 3 : field == JUMP ? 7 : 31);
     }
@@ -91,7 +95,7 @@ public final class PassiveArmor {
     }
 
     public static void trade(ServerPlayerEntity player) {
-        if (DiscArmor.hasPassive(player, Skills2.EMERALD)) get(player).tradeUntil = player.getServer().getTicks() + TRADE_TICKS;
+        if (DiscArmor.hasPassive(player, Skills2.EMERALD)) get(player).emeraldHalo.trade(player.getServer().getTicks());
     }
 
     static void jump(ServerPlayerEntity player) {
@@ -119,11 +123,12 @@ public final class PassiveArmor {
         PassiveArmor state = get(player);
         if (!player.isAlive() || player.isSpectator()) {
             state.shield = 0;
-            state.hits = state.wet = state.frost = state.heat = state.crown = 0;
-            state.soakedUntil = state.tradeUntil = state.jumpUntil = 0;
+            state.hits = state.wet = state.frost = state.heat = 0;
+            state.soakedUntil = state.jumpUntil = 0;
             state.jumped = false;
             state.lastTarget = null;
             holder.discman$visual(0);
+            holder.discman$halo(state.emeraldHalo.tick(false, 0));
             return;
         }
         int now = player.getServer().getTicks();
@@ -153,9 +158,7 @@ public final class PassiveArmor {
         else if (now % 5 == 0) state.heat = Math.max(0, state.heat - 1);
 
         boolean emerald = DiscArmor.hasPassive(player, Skills2.EMERALD);
-        if (!emerald) state.tradeUntil = 0;
-        int tradeTarget = Math.min(31, Math.max(0, state.tradeUntil - now));
-        state.crown += Integer.compare(tradeTarget, state.crown);
+        holder.discman$halo(state.emeraldHalo.tick(emerald, now));
 
         int gold = 0;
         if (DiscArmor.hasPassive(player, Skills.GOLD)) {
@@ -166,6 +169,6 @@ public final class PassiveArmor {
         int displayedShield = (int) Math.ceil(state.shield);
         int trail = Math.max(0, (state.jumpUntil - now + 1) / 2);
         holder.discman$visual(displayedShield | gold << GOLD | state.wet << WATER | (state.frost * 31 / 200) << ICE
-                | (state.heat * 31 / 160) << HEAT | state.crown << TRADE | trail << JUMP);
+                | (state.heat * 31 / 160) << HEAT | trail << JUMP);
     }
 }
