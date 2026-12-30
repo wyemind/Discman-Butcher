@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundEvents;
@@ -220,8 +221,9 @@ public final class PassiveArmor {
 
         int gold = 0;
         if (DiscArmor.hasPassive(player, Skills.GOLD)) {
-            int ingots = player.getInventory().count(Items.GOLD_INGOT);
-            int nuggets = player.getInventory().count(Items.GOLD_NUGGET);
+            ItemStack armor = DiscArmor.chest(player);
+            int ingots = player.getInventory().count(Items.GOLD_INGOT) + DiscArmor.countStored(armor, Items.GOLD_INGOT);
+            int nuggets = player.getInventory().count(Items.GOLD_NUGGET) + DiscArmor.countStored(armor, Items.GOLD_NUGGET);
             gold = ingots >= 6 ? 3 : ingots >= 3 ? 2 : ingots >= 1 || nuggets >= 3 ? 1 : 0;
         }
         int displayedShield = (int) Math.ceil(state.shield);

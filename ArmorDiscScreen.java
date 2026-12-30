@@ -16,14 +16,15 @@ import net.minecraft.util.Formatting;
 final class ArmorDiscScreen extends HandledScreen<ArmorDiscHandler> {
     ArmorDiscScreen(ArmorDiscHandler handler, PlayerInventory inventory, Text title) {
         super(handler, inventory, title);
-        backgroundHeight = 205;
-        playerInventoryTitleY = 111;
+        backgroundHeight = 234;
+        playerInventoryTitleY = ArmorDiscHandler.INVENTORY_TOP - 12;
     }
 
     @Override protected void drawBackground(MatrixStack matrices, float delta, int mouseX, int mouseY) {
         fill(matrices, x - 1, y - 1, x + backgroundWidth + 1, y + backgroundHeight + 1, 0xFF080B13);
         fillGradient(matrices, x, y, x + backgroundWidth, y + backgroundHeight, 0xFF343E50, 0xFF1F2735);
-        fill(matrices, x + 7, y + 17, x + backgroundWidth - 7, y + 105, 0xFF101722);
+        fill(matrices, x + 7, y + 17, x + backgroundWidth - 7, y + 87, 0xFF101722);
+        fill(matrices, x + 7, y + 91, x + backgroundWidth - 7, y + 140, 0xFF101722);
         for (var slot : handler.slots) {
             int sx = x + slot.x, sy = y + slot.y;
             int color = 0xFF445264;
@@ -36,8 +37,8 @@ final class ArmorDiscScreen extends HandledScreen<ArmorDiscHandler> {
             fill(matrices, sx - 1, sy - 1, sx + 17, sy + 17, color);
             fill(matrices, sx, sy, sx + 16, sy + 16, 0xFF111721);
         }
-        if (handler.getSlot(0).getStack().isEmpty()) emptyDisc(matrices, x + 54, y + 33);
-        if (handler.getSlot(1).getStack().isEmpty()) emptyDisc(matrices, x + 106, y + 33);
+        if (handler.getSlot(0).getStack().isEmpty()) emptyDisc(matrices, x + 54, y + 32);
+        if (handler.getSlot(1).getStack().isEmpty()) emptyDisc(matrices, x + 106, y + 32);
     }
 
     private void emptyDisc(MatrixStack matrices, int x, int y) {
@@ -50,7 +51,8 @@ final class ArmorDiscScreen extends HandledScreen<ArmorDiscHandler> {
         textRenderer.draw(matrices, title, titleX, titleY, 0xECF5FB);
         textRenderer.draw(matrices, playerInventoryTitle, playerInventoryTitleX, playerInventoryTitleY, 0xBAC9DA);
         caption(matrices, "screen.discman.receivers", 21, 0x83DAE0);
-        caption(matrices, "screen.discman.belt", 66, 0xA7B3C9);
+        caption(matrices, "screen.discman.belt", 55, 0xA7B3C9);
+        caption(matrices, "screen.discman.storage", 93, 0xA7B3C9);
     }
 
     private void caption(MatrixStack matrices, String key, int top, int color) {
@@ -62,8 +64,9 @@ final class ArmorDiscScreen extends HandledScreen<ArmorDiscHandler> {
         List<Text> tooltip = new ArrayList<>(super.getTooltipFromItem(stack));
         int disc = Discman.discIndex(stack.getItem());
         if (disc >= 0) {
-            if (focusedSlot != null && focusedSlot.id >= DiscArmor.RECEIVERS && focusedSlot.id < DiscArmor.SLOTS)
-                tooltip.add(new TranslatableText("screen.discman.belt_inactive").formatted(Formatting.GRAY));
+            if (focusedSlot != null && focusedSlot.id >= DiscArmor.RECEIVERS && focusedSlot.id < DiscArmor.SLOTS + DiscArmor.STORAGE_SLOTS)
+                tooltip.add(new TranslatableText(focusedSlot.id < DiscArmor.SLOTS
+                        ? "screen.discman.belt_inactive" : "screen.discman.storage_inactive").formatted(Formatting.GRAY));
             tooltip.add(new TranslatableText("passive.discman." + Discman.DISCS[disc]).formatted(Formatting.AQUA));
         }
         return tooltip;

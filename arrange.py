@@ -32,6 +32,8 @@ armor_text = {
     "key.discman.armor": ("Discman: диски брони", "Discman: Armor Discs"),
     "screen.discman.armor": ("Диски брони", "Armor Discs"),
     "screen.discman.receivers": ("Активные приёмники", "Active drives"),
+    "screen.discman.storage": ("Хранилище нагрудника", "Chestplate Storage"),
+    "screen.discman.storage_inactive": ("В хранилище пассивка диска выключена", "Stored discs grant no passive"),
     "screen.discman.belt": ("Пояс · запас", "Belt storage"),
     "screen.discman.receiver_empty": ("Приёмник даёт пассивку диска", "This drive grants its disc's passive"),
     "screen.discman.belt_swap": ("Shift + клик — обмен с резаком", "Shift-click to swap with the saw"),

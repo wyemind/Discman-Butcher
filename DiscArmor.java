@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.screenhandler.v1.ScreenHandlerRegistry;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.inventory.Inventories;
 import net.minecraft.item.ArmorItem;
 import net.minecraft.item.ArmorMaterials;
 import net.minecraft.item.Item;
@@ -11,12 +12,14 @@ import net.minecraft.item.ItemGroup;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtList;
 import net.minecraft.screen.ScreenHandlerType;
 import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.TranslatableText;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.collection.DefaultedList;
 import net.minecraft.util.registry.Registry;
 import software.bernie.geckolib3.core.IAnimatable;
 import software.bernie.geckolib3.core.manager.AnimationData;
@@ -25,7 +28,8 @@ import software.bernie.geckolib3.util.GeckoLibUtil;
 
 public final class DiscArmor extends ArmorItem implements IAnimatable {
     public static final Identifier CONTROL = new Identifier("discman", "armor_control");
-    public static final int RECEIVERS = 2, SLOTS = 6;
+    public static final int RECEIVERS = 2, SLOTS = 6, STORAGE_SLOTS = 12;
+    private static final String STORAGE = "ArmorStorage";
     private static final String DISCS = "ArmorDiscs";
     private static final String[] SLOT_KEYS = {"Left", "Right", "Belt1", "Belt2", "Belt3", "Belt4"};
     public static final DiscArmor HELMET = new DiscArmor(EquipmentSlot.HEAD);
@@ -77,6 +81,34 @@ public final class DiscArmor extends ArmorItem implements IAnimatable {
         } else {
             armor.getOrCreateSubNbt(DISCS).put(SLOT_KEYS[slot], disk.writeNbt(new NbtCompound()));
         }
+    }
+
+    static DefaultedList<ItemStack> readStorage(ItemStack armor) {
+        DefaultedList<ItemStack> slots = DefaultedList.ofSize(STORAGE_SLOTS, ItemStack.EMPTY);
+        NbtCompound storage = armor.getSubNbt(STORAGE);
+        if (storage != null) Inventories.readNbt(storage, slots);
+        return slots;
+    }
+
+    static void writeStorage(ItemStack armor, DefaultedList<ItemStack> slots) {
+        NbtCompound storage = Inventories.writeNbt(new NbtCompound(), slots, false);
+        if (storage.isEmpty()) armor.removeSubNbt(STORAGE);
+        else armor.setSubNbt(STORAGE, storage);
+    }
+
+    static int countStored(ItemStack armor, Item item) {
+        if (!armor.isOf(CHESTPLATE)) return 0;
+        NbtCompound storage = armor.getSubNbt(STORAGE);
+        if (storage == null) return 0;
+        NbtList stacks = storage.getList("Items", NbtElement.COMPOUND_TYPE);
+        String id = Registry.ITEM.getId(item).toString();
+        int count = 0;
+        for (int i = 0; i < stacks.size(); i++) {
+            NbtCompound stack = stacks.getCompound(i);
+            if ((stack.getByte("Slot") & 255) < STORAGE_SLOTS && id.equals(stack.getString("id")))
+                count += Math.max(0, stack.getByte("Count"));
+        }
+        return count;
     }
 
     public static boolean hasPassive(PlayerEntity player, int type) {
