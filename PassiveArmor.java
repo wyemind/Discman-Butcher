@@ -14,7 +14,7 @@ import net.minecraft.util.math.BlockPos;
 
 public final class PassiveArmor {
     public static final Identifier BEAT = new Identifier("discman", "copper_beat");
-    public static final double JUMP_SPEED = .77;
+    public static final double JUMP_SPEED = .74;
     public static final int SHIELD = 0, GOLD = 4, WATER = 6, ICE = 11, HEAT = 16, TRADE = 21, JUMP = 26;
     private static final int SHIELD_TICKS = 240, WATER_TICKS = 3600, TRADE_TICKS = 1200;
 
