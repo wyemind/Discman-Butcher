@@ -25,7 +25,7 @@ public class FxEntity extends MobEntity implements IAnimatable {
             SLASH = 8, SHARD = 9, ICEWAVE = 10, CREEPER = 11, PUDDLE = 12, MAGMA = 13, BREATH = 14,
             EMERALD_STAGE = 15, LAPIS_STAGE = 16, DIAMOND_STAGE = 17, NETHER_STAGE = 18, MAGMA_TRAIL = 19,
             MIDAS_HAND = 20, COPPER_DASH = 22, DASH_STRIKE = 23, COPPER_CONTACT = 24, COPPER_FINISH = 25,
-            COPPER_WAKE = 26, DISC_FINISH = 27;
+            COPPER_WAKE = 26, DISC_FINISH = 27, SAW_GRAPPLE = 28, NETHERITE_LEAP = 29;
     public float damage;
     public net.minecraft.entity.LivingEntity homing;
     private final java.util.Set<java.util.UUID> struck = new java.util.HashSet<>();
@@ -37,6 +37,7 @@ public class FxEntity extends MobEntity implements IAnimatable {
     private static final TrackedData<Float> LENGTH = DataTracker.registerData(FxEntity.class, TrackedDataHandlerRegistry.FLOAT);
     private static final TrackedData<Integer> START = DataTracker.registerData(FxEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private static final TrackedData<Integer> STYLE = DataTracker.registerData(FxEntity.class, TrackedDataHandlerRegistry.INTEGER);
+    private static final TrackedData<Integer> GRAPPLE_RETRACT = DataTracker.registerData(FxEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private final AnimationFactory factory = GeckoLibUtil.createFactory(this);
     private float frameTick;
     public int life = 20;
@@ -59,6 +60,7 @@ public class FxEntity extends MobEntity implements IAnimatable {
         dataTracker.startTracking(LENGTH, 0f);
         dataTracker.startTracking(START, 0);
         dataTracker.startTracking(STYLE, -1);
+        dataTracker.startTracking(GRAPPLE_RETRACT, -1);
     }
     public int kind() { return dataTracker.get(KIND); }
     public int ownerId() { return dataTracker.get(OWNER); }
@@ -67,6 +69,8 @@ public class FxEntity extends MobEntity implements IAnimatable {
     public float aimPitch() { return dataTracker.get(PITCH); }
     public float length() { return dataTracker.get(LENGTH); }
     public int style() { return dataTracker.get(STYLE); }
+    public int grappleRetractTick() { return dataTracker.get(GRAPPLE_RETRACT); }
+    void retractGrapple(int tick) { dataTracker.set(GRAPPLE_RETRACT, tick); }
     public void style(int value) { dataTracker.set(STYLE, value); }
     public void set(int kind, int owner, int target, int life) {
         dataTracker.set(KIND, kind);

@@ -42,7 +42,8 @@ public final class DiscmanRenderer implements BuiltinItemRendererRegistry.Dynami
         matrices.translate(.5, .5, .5);
         Mesh mesh = new Mesh(matrices, consumers.getBuffer(RenderLayer.getEntityCutoutNoCull(WHITE)), light, overlay);
         grip(mesh);
-        blade(mesh, time, accent, cutting, signal);
+        blade(mesh, time, accent, cutting, signal,
+                mode == ModelTransformation.Mode.NONE && SawGrappleFx.chainOut(stack));
         drive(mesh, disc, time, accent, signal, DiscPlayer.controls(stack));
         matrices.pop();
     }
@@ -68,7 +69,8 @@ public final class DiscmanRenderer implements BuiltinItemRendererRegistry.Dynami
         pommelRose(mesh);
     }
 
-    private static void blade(Mesh mesh, float time, int accent, boolean cutting, DiscPlayer.DriveLights signal) {
+    private static void blade(Mesh mesh, float time, int accent, boolean cutting, DiscPlayer.DriveLights signal,
+                              boolean chainOut) {
         mesh.plate(0, 0, 0, BLADE, .024, .97, GUNMETAL);
         for (int side : new int[]{-1, 1}) {
             mesh.plate(0, 0, .024 * side, ARMOR, .008, .93, BLACK);
@@ -109,6 +111,7 @@ public final class DiscmanRenderer implements BuiltinItemRendererRegistry.Dynami
             mesh.pipe(p(from, -.074, 0), p(to, -.074, 0), .015, .015,
                     neon(signal, accent, i / 10f, .52), neon(signal, accent, (i + 1) / 10f, .52), 7, true);
         }
+        if (chainOut) return;
         double speed = cutting ? .94 : signal.playing() ? .37 + .15 * signal.pulse() : .075;
         double spacing = .047;
         double offset = time * speed % spacing;

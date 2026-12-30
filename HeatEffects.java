@@ -7,6 +7,26 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
 final class HeatEffects {
+    static void leap(Paint p, float time) {
+        double f = MathHelper.clamp(time / 20.0, 0, 1);
+        double fade = (1 - f) * (1 - f);
+        double radius = .28 + 1.65 * (1 - (1 - f) * (1 - f));
+        Vec3d center = new Vec3d(0, .1 - .34 * f, 0);
+        p.ring(center, radius, .105 * (1 - f), 0, 0, 0xFF692A, (int) (242 * fade));
+        p.ring(center.add(0, .025, 0), radius * .89, .04, 0, 0, 0xFFE1A0, (int) (248 * fade));
+        for (int i = 0; i < 9; i++) {
+            double angle = i * 2 * Math.PI / 9 + .55 * f;
+            Vec3d radial = new Vec3d(Math.cos(angle), 0, Math.sin(angle));
+            Vec3d edge = new Vec3d(-radial.z, 0, radial.x);
+            Vec3d root = center.add(radial.multiply(radius * .42));
+            Vec3d bend = center.add(radial.multiply(radius * .72)).add(edge.multiply(.15)).add(0, .24, 0);
+            Vec3d tip = center.add(radial.multiply(radius)).add(edge.multiply(.29)).add(0, .55 * fade, 0);
+            p.ribbon(root, bend, edge.multiply(.08), edge.multiply(.13), 0xFFF1B3, 0xFF4624,
+                    (int) (220 * fade), (int) (160 * fade));
+            p.ribbon(bend, tip, edge.multiply(.13), Vec3d.ZERO, 0xFFAA42, 0xEC3223, (int) (160 * fade), 0);
+        }
+    }
+
     private static final Identifier PLASMA = new Identifier("discman", "textures/atmosphere/solar_surface.png");
     private static final Vec3d UP = new Vec3d(0, 1, 0);
     private HeatEffects() {}

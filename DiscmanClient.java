@@ -3,6 +3,7 @@ package discman.client;
 import discman.Discman;
 import discman.DiscArmor;
 import discman.SawAudio;
+import discman.SawGrapple;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -36,6 +37,7 @@ public class DiscmanClient implements ClientModInitializer {
         WorldRenderEvents.START.register(context -> {
             DiscPlayer.updateVisuals();
             SawMotion.update(net.minecraft.client.MinecraftClient.getInstance());
+            SawGrappleFx.collect(net.minecraft.client.MinecraftClient.getInstance());
         });
         WorldRenderEvents.AFTER_ENTITIES.register(PassiveArmorFeature::firstPersonFloe);
         BuiltinItemRendererRegistry.INSTANCE.register(Discman.ITEM, new DiscmanRenderer());
@@ -90,12 +92,16 @@ public class DiscmanClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.rendereregistry.v1.EntityRendererRegistry.INSTANCE.register(Discman.GOLEM, GolemRenderer::new);
         KeyBinding skill2 = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.discman.skill2",
                 InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_I, "category.discman"));
-        KeyBinding jump = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.discman.golemjump",
+        KeyBinding grapple = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.discman.golemjump",
                 InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, "category.discman"));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             Passives.tick(client);
             while (skill2.wasPressed()) send(3);
-            while (jump.wasPressed()) Passives.golemJump(client);
+            while (grapple.wasPressed()) {
+                if (client.player == null || client.currentScreen != null || client.player.isSpectator()) continue;
+                if (client.player.getVehicle() instanceof discman.GolemEntity) Passives.golemJump(client);
+                else if (client.player.getMainHandStack().isOf(Discman.ITEM)) send(SawGrapple.KEY);
+            }
             if (client.player != null && client.player.getVehicle() instanceof discman.GolemEntity
                     && client.currentScreen == null && client.options.attackKey.isPressed() && client.player.age % 4 == 0) send(5);
         });

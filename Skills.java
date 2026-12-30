@@ -41,6 +41,7 @@ public final class Skills {
         ServerWorld world;
         GolemEntity golem;
         CopperRicochet ricochet;
+        SawGrapple grapple;
         int dischargeAt;
     }
     private static final Map<UUID, Cast> CASTS = new HashMap<>();
@@ -58,6 +59,10 @@ public final class Skills {
                 DiscPassives.tick(p);
                 PassiveArmor.tick(p);
             }
+        });
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            Cast cast = CASTS.get(handler.player.getUuid());
+            if (cast != null && cast.grapple != null) end(handler.player);
         });
         // золото: пассивная добыча
         ServerEntityCombatEvents.AFTER_KILLED_OTHER_ENTITY.register((world, killer, killed) -> {
@@ -146,7 +151,18 @@ public final class Skills {
             PassiveArmor.jump(p);
             return;
         }
-        if (disc < 0 || CASTS.containsKey(p.getUuid())) return;
+        if (!p.isAlive() || p.isSpectator() || CASTS.containsKey(p.getUuid())) return;
+        if (key == SawGrapple.KEY) {
+            if (SawGrapple.canStart(p) && ready(p, "grapple", 100)) {
+                Cast cast = new Cast();
+                cast.kind = FxEntity.SAW_GRAPPLE;
+                cast.grapple = new SawGrapple(p, disc);
+                cast.fx = cast.grapple.effect();
+                CASTS.put(p.getUuid(), cast);
+            }
+            return;
+        }
+        if (disc < 0) return;
         if (disc == COPPER && key == 1) { if (ready(p, "dash", 160)) dash(p); }
         else if (disc == COPPER && key == 2) { if (ready(p, "orb", 500)) start(p, FxEntity.COPPER, null, CopperRicochet.DURATION); }
         else if (disc == AMETHYST && key == 1) { if (ready(p, "laser", 200)) start(p, FxEntity.BEAM, null, 0); }
@@ -206,6 +222,10 @@ public final class Skills {
 
     private static void tick(ServerPlayerEntity p, Cast c) {
         int t = ++c.t;
+        if (c.grapple != null) {
+            if (!c.grapple.tick(p, t)) end(p);
+            return;
+        }
         if (!p.isAlive() || c.world != p.world || t > 420 || c.target != null && c.target.world != p.world) { end(p); return; }
         ServerWorld w = p.getWorld();
         float power = boost(p);
@@ -360,6 +380,7 @@ public final class Skills {
         Cast c = CASTS.remove(p.getUuid());
         if (c == null) return;
         if (c.fx != null) c.fx.discard();
+        if (c.grapple != null) return;
         if (c.prop != null) c.prop.discard();
         if (c.kind == FxEntity.MAGMA || c.kind == FxEntity.COPPER) sendCamera(p, 0, -1, 0);
         if ((c.kind == FxEntity.GOLD || c.kind == FxEntity.LAPIS_STAGE || c.kind == FxEntity.NETHER_STAGE

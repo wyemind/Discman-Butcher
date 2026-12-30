@@ -55,6 +55,14 @@ public final class RhythmHud {
             quad(buffer, matrix, 0, top, inset, height, 0x4ACEFF, 0x305CF8, 0, 0, intensity, 0);
             quad(buffer, matrix, width - inset, top, width, height, 0x305CF8, 0x4ACEFF, 0, 0, 0, intensity);
         }
+        int leap = discman.PassiveArmor.level(state, discman.PassiveArmor.JUMP);
+        if (leap > 0 && client.options.getPerspective().isFirstPerson()) {
+            float strength = leap / 7f;
+            float y = height * (1 - .37f * strength);
+            float reach = width * .16f;
+            quad(buffer, matrix, 0, y, reach, height, 0xFF883D, 0xEC3C20, 0, 0, .52f * strength, 0);
+            quad(buffer, matrix, width - reach, y, width, height, 0xEC3C20, 0xFF883D, 0, 0, 0, .52f * strength);
+        }
         end();
         int points = discman.PassiveArmor.level(state, discman.PassiveArmor.SHIELD);
         if (points > 0 && !client.interactionManager.hasCreativeInventory())

@@ -20,7 +20,7 @@ put(R + "discman.mixins.json", json.dumps({"required": True, "package": "discman
 NAMES = {"amethyst": "Аметистовый", "diamond": "Алмазный", "copper": "Медный", "gold": "Золотой",
          "netherite": "Незеритовый", "lapis": "Лазуритовый", "emerald": "Изумрудный"}
 lang = {"item.discman.discman_butcher": "Discman Butcher", "key.discman.track": "Discman: следующая песня",
-        "category.discman": "Discman", "key.discman.skill": "Discman: приём", "key.discman.ult": "Discman: ульта", "key.discman.skill2": "Discman: приём 2", "key.discman.golemjump": "Discman: прыжок голема"}
+        "category.discman": "Discman", "key.discman.skill": "Discman: приём", "key.discman.ult": "Discman: ульта", "key.discman.skill2": "Discman: приём 2"}
 lang.update({f"item.discman.disc_{k}": v + " диск" for k, v in NAMES.items()})
 lang["effect.discman.gold_statue"] = "Позолота Мидаса"
 armor_text = {
@@ -28,6 +28,7 @@ armor_text = {
     "item.discman.rhythm_chestplate": ("Кираса Discman", "Rhythm Chestplate"),
     "item.discman.rhythm_leggings": ("Поножи Discman", "Rhythm Leggings"),
     "item.discman.rhythm_boots": ("Ботинки Discman", "Rhythm Boots"),
+    "key.discman.golemjump": ("Discman: зацеп / прыжок голема", "Discman: Grapple / Golem Jump"),
     "key.discman.armor": ("Discman: диски брони", "Discman: Armor Discs"),
     "screen.discman.armor": ("Диски брони", "Armor Discs"),
     "screen.discman.receivers": ("Активные приёмники", "Active drives"),

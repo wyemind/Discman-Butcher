@@ -29,6 +29,12 @@ public class FxRenderer extends GeoEntityRenderer<FxEntity> {
             case FxEntity.COPPER_DASH -> CopperDashFx.trail(p, Vec3d.fromPolar(0, e.aimYaw()), camera, e.length(), t, e.getId());
             case FxEntity.DASH_STRIKE -> CopperDashFx.strike(p, camera, t, e.getId());
             case FxEntity.COPPER_WAKE -> CopperSawFx.wake(p, camera, Vec3d.fromPolar(e.aimPitch(), e.aimYaw()).multiply(e.length()), t);
+            case FxEntity.NETHERITE_LEAP -> {
+                if (e.world.getEntityById(e.ownerId()) instanceof net.minecraft.entity.player.PlayerEntity player
+                        && discman.Skills.disc(player) == discman.Skills2.NETHERITE)
+                    HeatEffects.leap(p, t);
+            }
+            case FxEntity.SAW_GRAPPLE -> SawGrappleFx.render(e, p, here, t, delta);
             case FxEntity.DISC_FINISH -> SawFinishFx.render(p, camera, e.style(), e.length(), t, e.getId());
             case FxEntity.SLASH -> ReworkedEffects.waterSlash(p, Vec3d.fromPolar(0, e.aimYaw()), e.age + delta);
             case FxEntity.COPPER_CONTACT, FxEntity.COPPER_FINISH -> {

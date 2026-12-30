@@ -128,6 +128,9 @@ public final class PassiveArmor {
         state.jumped = true;
         state.heat = Math.min(160, state.heat + 46);
         state.jumpUntil = player.getServer().getTicks() + 14;
+        if (Skills.disc(player) == Skills2.NETHERITE) {
+            Skills.fx(player, FxEntity.NETHERITE_LEAP, player.getPos().add(0, .08, 0), -1, 21);
+        }
         player.setVelocity(player.getVelocity().x, JUMP_SPEED, player.getVelocity().z);
         player.fallDistance = 0;
         player.velocityModified = true;
