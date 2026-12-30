@@ -13,15 +13,18 @@ import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.Vec3f;
+import net.minecraft.util.math.Vector4f;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 
 public final class PassiveArmorFeature extends FeatureRenderer<AbstractClientPlayerEntity, PlayerEntityModel<AbstractClientPlayerEntity>> {
     private static final Vec3d UP = new Vec3d(0, -1, 0);
     private static final Vec3d DEPTH = new Vec3d(0, 0, 1);
+    private static final Identifier GOLD_CLOUD = new Identifier("discman", "textures/effect/gold_cloud.png");
 
     PassiveArmorFeature(FeatureRendererContext<AbstractClientPlayerEntity, PlayerEntityModel<AbstractClientPlayerEntity>> context) {
         super(context);
@@ -43,7 +46,8 @@ public final class PassiveArmorFeature extends FeatureRenderer<AbstractClientPla
         float pulse = (player == MinecraftClient.getInstance().player
                 ? DiscPlayer.localLights() : DiscPlayer.lights(player.getMainHandStack())).pulse();
 
-        if (hearts > 0) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (hearts > 0 && (player != client.player || !client.options.getPerspective().isFirstPerson())) {
             matrices.push();
             model.leftArm.rotate(matrices);
             matrices.translate(.09, .48, -.154);
@@ -66,12 +70,10 @@ public final class PassiveArmorFeature extends FeatureRenderer<AbstractClientPla
         if (ice > .02) {
             frost(paint, matrices, model.leftLeg, ice);
             frost(paint, matrices, model.rightLeg, ice);
-            if (ice > .4) {
-                matrices.push();
-                model.head.rotate(matrices);
-                crown(paint, -.53, (ice - .4f) / .6f, age * .28f, 0x7FE1FF, 0xE2F8FF, 7);
-                matrices.pop();
-            }
+            matrices.push();
+            model.head.rotate(matrices);
+            iceCrown(paint, ice);
+            matrices.pop();
         }
         if (iceFloor(player)) floe(paint, ice);
         if (charged) {
@@ -135,55 +137,61 @@ public final class PassiveArmorFeature extends FeatureRenderer<AbstractClientPla
         matrices.pop();
     }
 
-    public static void firstPerson(AbstractClientPlayerEntity player, MatrixStack matrices, VertexConsumerProvider buffers,
-                                   float age) {
-        int state = PassiveArmor.visual(player);
-        int hearts = (PassiveArmor.level(state, PassiveArmor.SHIELD) + 1) / 2;
-        if (hearts == 0 || CineCamera.activeShot() != 0) return;
-        matrices.push();
-        matrices.translate(-.59, -.43, -.92);
-        matrices.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(-26));
-        matrices.scale(.85f, .85f, .85f);
-        Paint paint = new Paint(matrices, buffers);
-        shield(paint, hearts, age);
-        paint.flush();
-        matrices.pop();
-    }
-
     private static void shield(Paint p, int hearts, float age) {
-        double radius = .112 + hearts * .033;
-        Vec3d center = new Vec3d(0, 0, -.031);
-        int sides = 8 + (hearts - 1) * 2;
+        double radius = .144 + hearts * .026;
+        int sides = 36;
+        Vec3d center = new Vec3d(0, 0, -.048);
         for (int i = 0; i < sides; i++) {
             double a = i * Math.PI * 2 / sides, b = (i + 1) * Math.PI * 2 / sides;
-            Vec3d edgeA = polar(a, radius, 0), edgeB = polar(b, radius, 0);
-            Vec3d innerA = polar(a, radius * .79, -.021), innerB = polar(b, radius * .79, -.021);
-            int tint = i % 2 == 0 ? 0x7842B9 : 0xA45EF5;
-            p.add(center, center, innerB, innerA, 0xE5A7FF, tint, 151 + hearts * 8, 118);
-            p.add(innerA, innerB, edgeB, edgeA, 0xE9BCFF, 0x7244BE, 239, 106);
-            if (i % 3 == 0 && hearts >= 2) {
-                Vec3d root = edgeA.lerp(innerA, .5);
-                Vec3d tip = polar(a, radius * (1.10 + hearts * .035), -.024 - hearts * .005);
-                p.crystal(root, tip, .012 + hearts * .003, 0xBA82F7, 186);
-            }
+            Vec3d rimA = polar(a, radius, -.008), rimB = polar(b, radius, -.008);
+            Vec3d innerA = polar(a, radius * .916, -.022), innerB = polar(b, radius * .916, -.022);
+            double sheen = .5 + .5 * Math.cos(a + age * .022 - .9);
+            int glass = Paint.mix(0x9E48D8, 0xEC92DD, sheen * .68);
+            p.add(center, center, innerB, innerA, 0xCE69DB, glass, 71 + hearts * 10, 125);
+            p.add(innerA, innerB, rimB, rimA, 0xFECEF8, 0xB9AAEC, 248, 216);
+            if (i % 6 == 0) p.add(center, polar(a, radius * .48, -.046), innerB, innerA,
+                    0xC986F3, 0xF5C4EF, 29, 86);
         }
-        for (int i = 0; i < hearts; i++) {
-            double angle = (i + .5) * Math.PI * 2 / hearts + age * .016;
-            Vec3d core = polar(angle, .047 + hearts * .004, -.039);
-            p.crystal(core.add(0, .011, 0), core.add(0, -.021, -.016), .008, 0xF5D6FF, 242);
+        shieldTrace(p, radius * .70, -.036, 0xFFCAFA, 143, .008);
+        shieldTrace(p, radius * .28, -.057, 0xFEC6F7, 192, .012);
+        if (hearts >= 3) shieldTrace(p, radius * .45, -.049, 0xDBC4FF, 102, .006);
+        p.crystal(center.add(0, radius * .17, -.021), center.add(0, -radius * .19, -.025),
+                radius * .115, 0xF9BAFF, 244);
+        for (int i = 0; i < hearts - 1; i++) {
+            double a = -Math.PI * .83 + i * .62;
+            Vec3d start = polar(a, radius * .98, -.009);
+            p.crystal(start, polar(a, radius * (1.065 + .015 * hearts), -.027),
+                    .009 + hearts * .002, 0xDEB2F6, 219);
+        }
+    }
+
+    private static void shieldTrace(Paint p, double radius, double z, int color, int alpha, double width) {
+        for (int i = 0; i < 36; i++) {
+            double a = i * Math.PI / 18, b = (i + 1) * Math.PI / 18;
+            p.add(polar(a, radius, z), polar(b, radius, z), polar(b, radius - width, z),
+                    polar(a, radius - width, z), color, color, alpha, alpha / 2);
         }
     }
 
     private static void clouds(Paint p, MatrixStack m, ModelPart body, int stage, float age) {
         m.push();
         body.rotate(m);
-        for (int i = 0; i < 2 + stage; i++) {
-            double angle = i * 2.399 + age * .023;
-            double radius = .57 + stage * .026;
-            Vec3d at = new Vec3d(Math.cos(angle) * radius, .19 + Math.sin(age * .052 + i) * .17, Math.sin(angle) * radius);
-            p.ball(at, .125, .058, .094, 0xFFCE79, 73, true);
-            p.ball(at.add(.071, -.032, -.015), .10, .046, .078, 0xFFF2C8, 87, true);
-            p.ball(at.add(-.076, .016, .009), .09, .041, .064, 0xECA84C, 57, true);
+        var inverse = m.peek().getPositionMatrix().copy();
+        var view = new Vector4f(0, 0, 0, 1);
+        if (inverse.invert()) view.transform(inverse);
+        Vec3d camera = new Vec3d(view.getX(), view.getY(), view.getZ());
+        for (int i = 0; i < stage + 2; i++) {
+            double angle = i * 2.399 + age * (.019 + i % 2 * .013);
+            double breath = Math.sin(age * .079 + i * 2.16);
+            double radius = .51 + .086 * breath + stage * .03;
+            double height = .54 - i % 3 * .35 + Math.sin(age * .048 + i) * .16;
+            Vec3d center = new Vec3d(Math.cos(angle) * radius, height, Math.sin(angle) * radius);
+            Vec3d facing = camera.subtract(center).normalize();
+            Vec3d right = UP.crossProduct(facing).normalize().multiply(.228 + .063 * breath + stage * .028);
+            Vec3d up = facing.crossProduct(right).multiply(.68);
+            p.textureQuad(GOLD_CLOUD, true, center.subtract(right).add(up), center.add(right).add(up),
+                    center.add(right).subtract(up), center.subtract(right).subtract(up), 0, 0, 1, 1,
+                    0xFFFFFF, (int) (188 + 32 * breath));
         }
         m.pop();
     }
@@ -207,6 +215,32 @@ public final class PassiveArmorFeature extends FeatureRenderer<AbstractClientPla
                     Math.sin(a) * .043), .029 * amount, shine, (int) (219 * amount));
         }
     }
+
+    private static void iceCrown(Paint p, float frost) {
+        float band = clamp((frost - .13f) / .20f);
+        if (band <= 0) return;
+        Vec3d center = new Vec3d(0, -.497, 0);
+        p.ring(center, .307, .034, 0, 0, 0x85CDF2, (int) (221 * band));
+        p.ring(center.add(0, -.016, 0), .294, .015, 0, 0, 0xE0FCFF, (int) (193 * band));
+        for (int i = 0; i < 13; i++) {
+            double angle = Math.PI - .12 + i * Math.PI * 2 / 13;
+            double style = .45 + .55 * Math.max(0, Math.cos(angle + Math.PI / 2));
+            float start = .36f + (i % 4) * .074f;
+            float grow = clamp((frost - start) / (1 - start));
+            if (grow <= 0) continue;
+            double height = (.23 + .20 * style + (i % 3) * .032) * grow;
+            Vec3d radial = new Vec3d(Math.cos(angle), 0, Math.sin(angle));
+            Vec3d base = center.add(radial.multiply(.291)).add(0, -.009, 0);
+            Vec3d shoulder = base.add(radial.multiply(.043 * grow)).add(0, -height * .37, 0);
+            Vec3d tip = base.add(radial.multiply(.112 * grow)).add(0, -height, 0);
+            p.tube(base, shoulder, (.029 + i % 2 * .008) * grow, .018 * grow, 5, 0x83CFF2, 200, false);
+            p.tube(shoulder, tip, .018 * grow, .001, 5, 0xD4F8FF, 208, true);
+            Vec3d bevel = radial.multiply(.011);
+            p.tube(shoulder.add(bevel), tip, .006 * grow, 0, 3, 0xF4FEFF, 238, true);
+        }
+    }
+
+    private static float clamp(float value) { return MathHelper.clamp(value, 0, 1); }
 
     private static void frost(Paint p, MatrixStack m, ModelPart leg, float amount) {
         m.push();
@@ -294,16 +328,30 @@ public final class PassiveArmorFeature extends FeatureRenderer<AbstractClientPla
     }
 
     private static void horns(Paint p, float heat) {
-        for (int side : new int[]{-1, 1}) {
-            Vec3d base = new Vec3d(side * .215, -.42, .11);
-            Vec3d bend = base.add(side * .143 * heat, -.141 * heat, .101 * heat);
-            Vec3d tip = bend.add(side * .128 * heat, -.14 * heat, .114 * heat);
-            p.tube(base, bend, .092 * heat, .064 * heat, 6, 0x302339, 255, false);
-            p.tube(bend, tip, .064 * heat, .005, 6, 0x221A28, 255, false);
-            Vec3d mark = base.add(0, 0, -.053 * heat);
-            p.tube(mark, bend.add(0, 0, -.054 * heat), .020 * heat, .014 * heat, 4, 0xFF6C27, 247, true);
-            p.tube(bend.add(0, 0, -.054 * heat), tip.add(0, .043 * heat, -.031 * heat),
-                    .014 * heat, 0, 4, 0xCE3119, 223, true);
+        for (int side : new int[]{-1, 1}) for (int pair = 0; pair < 2; pair++) {
+            float growth = pair == 0 ? heat : clamp((heat - .26f) / .74f);
+            if (growth < .025f) continue;
+            double size = pair == 0 ? 1 : .68;
+            Vec3d base = new Vec3d(side * (.195 + pair * .055), -.433 + pair * .038, .13 - pair * .269);
+            Vec3d last = base;
+            double lastWidth = .092 * size * growth;
+            for (int segment = 1; segment <= 10; segment++) {
+                double t = segment / 10.0;
+                double spread = Math.sin(t * Math.PI * .86) * (.29 + pair * .051);
+                double height = .535 * (t * .67 + Math.pow(t, 3) * .33);
+                double sweep = .33 * Math.sin(t * Math.PI * .79) + .09 * t;
+                Vec3d next = base.add(side * spread * size * growth, -height * size * growth, sweep * size * growth);
+                double taper = Math.pow(1 - t, .85);
+                double width = (.007 + .082 * taper) * (.91 + .12 * (segment % 2)) * size * growth;
+                p.tube(last, next, lastWidth, width, 7, segment % 2 == 0 ? 0x27202F : 0x191724, 255, false);
+                if (segment <= 7 && (segment + pair) % 3 != 0) {
+                    Vec3d face = new Vec3d(-side * .032, -.01, -lastWidth * .76);
+                    p.tube(last.add(face), next.add(face.multiply(.89)), lastWidth * .155, width * .13, 4,
+                            segment % 2 == 0 ? 0xED541C : 0x962715, (int) (222 * growth), true);
+                }
+                last = next;
+                lastWidth = width;
+            }
         }
     }
 

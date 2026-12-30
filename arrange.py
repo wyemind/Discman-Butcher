@@ -108,6 +108,21 @@ def solar_plasma(u, v):
     heat = min(1, edge * 1.7)
     return (255, int(66 + 187 * heat), int(15 + 216 * heat), int(255 * edge ** .67))
 
+def gold_cloud(u, v):
+    lobes = ((.24, .60, .22, .29), (.38, .44, .23, .35), (.58, .38, .22, .34),
+             (.74, .52, .23, .28), (.58, .65, .25, .26), (.80, .64, .18, .24))
+    shape = 0
+    light = 0
+    for x, y, rx, ry in lobes:
+        d = ((u - x) / rx) ** 2 + ((v - y) / ry) ** 2
+        rim = max(0, min(1, (1.05 - d) / .32))
+        shape = max(shape, rim)
+        crest = math.exp(-((u - x + rx * .19) / (rx * .67)) ** 2 - ((v - y + ry * .35) / (ry * .68)) ** 2)
+        light = max(light, rim * crest)
+    glow = min(1, light * .84 + (1 - v) * .25)
+    return (255, int(156 + glow * 92), int(53 + glow * 155), int(241 * shape))
+
+effect_texture("effect/gold_cloud", 112, 80, gold_cloud)
 effect_texture("effect/statue_gold", 32, 32, statue_gold)
 effect_texture("mob_effect/gold_statue", 18, 18, statue_icon)
 effect_texture("effect/water_crest", 96, 48, water_crest)
