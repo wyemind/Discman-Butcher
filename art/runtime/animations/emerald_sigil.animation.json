@@ -1,0 +1,1 @@
+{"format_version":"1.8.0","animations":{"animation.emerald_sigil.cast":{"loop":true,"animation_length":1.8,"bones":{"assembly_orbit_0":{"rotation":{"0.0":[0,0,0],"0.9":[0,180,0],"1.8":[0,360,0]}},"assembly_orbit_1":{"rotation":{"0.0":[0,0,0],"0.9":[0,-180,0],"1.8":[0,-360,0]}},"assembly_orbit_2":{"rotation":{"0.0":[0,0,0],"0.9":[0,180,0],"1.8":[0,360,0]}}}}}}

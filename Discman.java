@@ -1,21 +1,18 @@
 package discman;
 
-import java.util.*;
-import java.util.function.Consumer;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricEntityTypeBuilder;
 import net.minecraft.entity.EntityDimensions;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.SpawnGroup;
-import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.screenhandler.v1.ScreenHandlerRegistry;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.*;
-import net.minecraft.network.PacketByteBuf;
+import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.screen.ScreenHandlerType;
 import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
@@ -36,12 +33,10 @@ public class Discman implements ModInitializer {
     public static final Identifier AUDIO_DOWN = new Identifier("discman", "audio_down");
     public static final int START = 0, DATA = 1, STOP = 2, MAX_BYTES = 10_000_000, CHUNK = 30_000;
 
-    /** Клиент подставляет сюда плеер. */
-    public static Consumer<ItemStack> CONTROL = stack -> {};
-
-    /** id диска и его цвет. Способности добавим позже. */
+    /** Идентификаторы дисков и их основные цвета. */
     public static final String[] DISCS = {"amethyst", "diamond", "copper", "gold", "netherite", "lapis", "emerald"};
     public static final int[] COLORS = {0xA45CE8, 0x45E6E0, 0xE07A4A, 0xFFD23C, 0x6B5A66, 0x2E5BE0, 0x2FE06A};
+    private static final String DISC_PREFIX = "discman:disc_";
 
     public static final Item[] DISC_ITEMS = new Item[DISCS.length];
     public static ScreenHandlerType<DiscHandler> HANDLER;
@@ -54,7 +49,7 @@ public class Discman implements ModInitializer {
             if (user.isSneaking()) { // меню диска
                 if (!world.isClient) user.openHandledScreen(new SimpleNamedScreenHandlerFactory(
                         (id, inv, p) -> new DiscHandler(id, inv), new LiteralText("Discman Butcher")));
-            } else if (world.isClient) CONTROL.accept(stack);
+            } else if (user instanceof ServerPlayerEntity player) SawAudio.control(player, stack);
             return TypedActionResult.consume(stack);
         }
     };
@@ -63,10 +58,30 @@ public class Discman implements ModInitializer {
         for (int i = 0; i < DISC_ITEMS.length; i++) if (DISC_ITEMS[i] == item) return i;
         return -1;
     }
+
+    static int discIndex(NbtCompound stack) {
+        if (stack == null || stack.getByte("Count") <= 0) return -1;
+        String id = stack.getString("id");
+        if (!id.startsWith(DISC_PREFIX)) return -1;
+        for (int i = 0; i < DISCS.length; i++) if (id.length() == DISC_PREFIX.length() + DISCS[i].length()
+                && id.endsWith(DISCS[i])) return i;
+        return -1;
+    }
+
+    static ItemStack readDisc(NbtCompound stack) {
+        if (discIndex(stack) < 0) return ItemStack.EMPTY;
+        ItemStack disc = ItemStack.fromNbt(stack);
+        disc.setCount(1);
+        return disc;
+    }
+
+    static void writeDisc(ItemStack saw, ItemStack disc) {
+        if (disc.isEmpty()) saw.removeSubNbt("Disc");
+        else saw.setSubNbt("Disc", disc.writeNbt(new NbtCompound()));
+    }
     /** Номер вставленного диска или -1. */
     public static int inserted(ItemStack saw) {
-        if (saw.getSubNbt("Disc") == null) return -1;
-        return discIndex(ItemStack.fromNbt(saw.getSubNbt("Disc")).getItem());
+        return discIndex(saw.getSubNbt("Disc"));
     }
 
     public static final EntityType<FxEntity> FX = Registry.register(Registry.ENTITY_TYPE, new Identifier("discman", "fx"),
@@ -77,77 +92,40 @@ public class Discman implements ModInitializer {
             new Identifier("discman", "golem"), FabricEntityTypeBuilder.create(SpawnGroup.MISC, GolemEntity::new)
                     .dimensions(EntityDimensions.fixed(2.0f, 2.8f)).build());
 
-    private static final Map<UUID, Set<UUID>> LISTENERS = new HashMap<>();
-    private static final Map<UUID, Integer> SENT = new HashMap<>();
-
     @Override
     public void onInitialize() {
         software.bernie.geckolib3.GeckoLib.initialize();
         FabricDefaultAttributeRegistry.register(FX, FxEntity.attributes());
         FabricDefaultAttributeRegistry.register(GOLEM, GolemEntity.attributes());
         Skills.register();
+        GoldStatue.register();
+        PassiveArmor.register();
         for (int i = 0; i < DISCS.length; i++) {
-            DISC_ITEMS[i] = new Item(new Item.Settings().group(ItemGroup.MISC).maxCount(1));
+            DISC_ITEMS[i] = new DiscRecordItem(new Item.Settings().group(ItemGroup.MISC).maxCount(1));
             Registry.register(Registry.ITEM, new Identifier("discman", "disc_" + DISCS[i]), DISC_ITEMS[i]);
         }
         Registry.register(Registry.ITEM, new Identifier("discman", "discman_butcher"), ITEM);
+        DiscArmor.register();
+        DiscDevices.register();
+        PalaceTrials.register();
+        RecordAbilities.register();
         HANDLER = ScreenHandlerRegistry.registerSimple(new Identifier("discman", "disc"), DiscHandler::new);
         ServerPlayNetworking.registerGlobalReceiver(SAW, (server, player, handler, buf, sender) ->
                 server.execute(() -> saw(player)));
-        // музыка: сервер только пересылает её игрокам рядом, нигде не сохраняет
-        ServerPlayNetworking.registerGlobalReceiver(AUDIO_UP, (server, player, handler, buf, sender) -> {
-            int type = buf.readByte();
-            int length = type == START ? buf.readInt() : 0;
-            byte[] data = type == DATA ? buf.readByteArray(CHUNK) : new byte[0];
-            server.execute(() -> relay(player, type, length, data));
-        });
-    }
-
-    private static void relay(ServerPlayerEntity from, int type, int length, byte[] data) {
-        UUID id = from.getUuid();
-        if (type == START) {
-            stopFor(from);
-            if (length <= 0 || length > MAX_BYTES) return;
-            Set<UUID> near = new HashSet<>();
-            for (ServerPlayerEntity p : from.getWorld().getPlayers())
-                if (p != from && p.distanceTo(from) < 64 && ServerPlayNetworking.canSend(p, AUDIO_DOWN)) near.add(p.getUuid());
-            LISTENERS.put(id, near);
-            SENT.put(id, 0);
-        } else if (type == DATA) {
-            int total = SENT.getOrDefault(id, 0) + data.length;
-            if (total > MAX_BYTES) return;
-            SENT.put(id, total);
-        }
-        for (UUID listener : LISTENERS.getOrDefault(id, Set.of())) {
-            ServerPlayerEntity p = from.getServer().getPlayerManager().getPlayer(listener);
-            if (p != null) send(p, id, type, length, data);
-        }
-        if (type == STOP) LISTENERS.remove(id);
-    }
-    private static void stopFor(ServerPlayerEntity from) {
-        for (UUID listener : LISTENERS.getOrDefault(from.getUuid(), Set.of())) {
-            ServerPlayerEntity p = from.getServer().getPlayerManager().getPlayer(listener);
-            if (p != null) send(p, from.getUuid(), STOP, 0, new byte[0]);
-        }
-    }
-    private static void send(ServerPlayerEntity to, UUID from, int type, int length, byte[] data) {
-        PacketByteBuf buf = PacketByteBufs.create();
-        buf.writeByte(type);
-        buf.writeUuid(from);
-        if (type == START) buf.writeInt(length);
-        if (type == DATA) buf.writeByteArray(data);
-        ServerPlayNetworking.send(to, AUDIO_DOWN, buf);
+        SawAudio.register();
     }
 
     private static void saw(ServerPlayerEntity p) {
-        if (!p.getMainHandStack().isOf(ITEM) || p.isSpectator()) return;
+        if (!p.getMainHandStack().isOf(ITEM) || p.isSpectator() || GoldStatue.active(p)) return;
         if (Skills.bigBeam(p)) return;
         Vec3d eye = p.getEyePos(), look = p.getRotationVector();
         for (LivingEntity e : p.getWorld().getEntitiesByClass(LivingEntity.class, p.getBoundingBox().expand(4),
                 x -> x != p && x.isAlive() && !(x instanceof FxEntity))) {
             Vec3d to = e.getBoundingBox().getCenter().subtract(eye);
             if (to.length() > 4 || to.normalize().dotProduct(look) < 0.6 || !p.canSee(e)) continue;
-            if (e.damage(DamageSource.player(p), 6 * Skills.boost(p))) Skills.sawEffect(p, e);
+            if (PassiveArmor.strike(p, e, DamageSource.player(p), 6 * Skills.boost(p))) {
+                Skills.sawEffect(p, e);
+            }
         }
         p.world.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BLOCK_GRINDSTONE_USE,
                 p.getSoundCategory(), 0.7f, 1.6f);

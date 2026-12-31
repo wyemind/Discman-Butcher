@@ -22,15 +22,6 @@ public class HeldSawFeature extends FeatureRenderer<AbstractClientPlayerEntity, 
     public void render(MatrixStack m, VertexConsumerProvider v, int light, AbstractClientPlayerEntity p, float limbAngle,
                        float limbDistance, float tickDelta, float progress, float headYaw, float headPitch) {
         if (p.isInvisible()) return;
-        // ледяная корочка под ногами на воде (только картинка, без хитбокса)
-        if (discman.Skills.disc(p) == discman.Skills2.DIAMOND && p.world.getFluidState(
-                new net.minecraft.util.math.BlockPos(p.getX(), p.getY() - 0.1, p.getZ()))
-                .isIn(net.minecraft.tag.FluidTags.WATER)) {
-            Paint ice = new Paint(m, v);
-            ice.box(0, 1.52, 0, 1.3, 0.05, 1.3, 0xBFEFFF);
-            ice.box(0.55, 1.52, 0.35, 0.6, 0.04, 0.5, 0x8FD8FF);
-            ice.box(-0.5, 1.52, -0.45, 0.5, 0.04, 0.6, 0xE8FAFF);
-        }
         if (!p.getMainHandStack().isOf(Discman.ITEM)) return;
         m.push();
         getContextModel().body.rotate(m);
@@ -46,11 +37,16 @@ public class HeldSawFeature extends FeatureRenderer<AbstractClientPlayerEntity, 
             m.pop();
             return;
         }
-        float s = (float) Math.sin(p.getHandSwingProgress(tickDelta) * Math.PI);
-        m.translate(-0.22 + s * 0.1, 0.62 - s * 0.28, -0.52 - s * 0.22);
-        m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(90));
-        m.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(180));
-        m.scale(1.45f, 1.45f, 1.45f);
+        if (shot == 0) {
+            SawMotion.armTrail(m, v, p, getContextModel().rightArm, tickDelta, Discman.inserted(p.getMainHandStack()));
+            getContextModel().rightArm.rotate(m);
+            SawMotion.placeInHand(m);
+        } else {
+            m.translate(-.22, .62, -.52);
+            m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(90));
+            m.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(180));
+            m.scale(1.45f, 1.45f, 1.45f);
+        }
         MinecraftClient.getInstance().getItemRenderer().renderItem(p, p.getMainHandStack(),
                 ModelTransformation.Mode.NONE, false, m, v, p.world, light, OverlayTexture.DEFAULT_UV, p.getId());
         m.pop();

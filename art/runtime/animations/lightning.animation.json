@@ -1,0 +1,1 @@
+{"format_version":"1.8.0","animations":{"animation.lightning.cast":{"loop":"hold_on_last_frame","animation_length":0.6,"bones":{"root":{"scale":{"0.0":[1,1,1],"0.15":[0.8,0.99,0.8],"0.2":[1,1,1],"0.5":[0.2,1,0.2],"0.6":[0.001,0.001,0.001]}}}}}}
