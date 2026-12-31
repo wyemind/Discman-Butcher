@@ -25,6 +25,11 @@ final class Passives {
             airTicks = 0;
         }
         airTicks = p.isOnGround() ? 0 : Math.min(20, airTicks + 1);
+        if (discman.RecordAbilities.inverted(p)) {
+            wasJump = c.options.jumpKey.isPressed();
+            used = false;
+            return;
+        }
         boolean water = DiscArmor.hasPassive(p, Skills2.DIAMOND);
         boolean lava = DiscArmor.hasPassive(p, Skills2.NETHERITE);
         boolean jump = c.options.jumpKey.isPressed();

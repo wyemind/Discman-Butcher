@@ -25,7 +25,9 @@ public class FxEntity extends MobEntity implements IAnimatable {
             SLASH = 8, SHARD = 9, ICEWAVE = 10, CREEPER = 11, PUDDLE = 12, MAGMA = 13, BREATH = 14,
             EMERALD_STAGE = 15, LAPIS_STAGE = 16, DIAMOND_STAGE = 17, NETHER_STAGE = 18, MAGMA_TRAIL = 19,
             MIDAS_HAND = 20, COPPER_DASH = 22, DASH_STRIKE = 23, COPPER_CONTACT = 24, COPPER_FINISH = 25,
-            COPPER_WAKE = 26, DISC_FINISH = 27, SAW_GRAPPLE = 28, NETHERITE_LEAP = 29, PALACE_ECHO = 30;
+            COPPER_WAKE = 26, DISC_FINISH = 27, SAW_GRAPPLE = 28, NETHERITE_LEAP = 29, PALACE_ECHO = 30,
+            RECORD_COPPER = 31, RECORD_GOLD = 32, RECORD_DIAMOND = 33, RECORD_LAPIS = 34,
+            RECORD_EMERALD = 35, RECORD_NETHERITE = 36;
     public float damage;
     public net.minecraft.entity.LivingEntity homing;
     private final java.util.Set<java.util.UUID> struck = new java.util.HashSet<>();

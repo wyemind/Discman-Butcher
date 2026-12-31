@@ -101,13 +101,14 @@ public class Discman implements ModInitializer {
         GoldStatue.register();
         PassiveArmor.register();
         for (int i = 0; i < DISCS.length; i++) {
-            DISC_ITEMS[i] = new Item(new Item.Settings().group(ItemGroup.MISC).maxCount(1));
+            DISC_ITEMS[i] = new DiscRecordItem(new Item.Settings().group(ItemGroup.MISC).maxCount(1));
             Registry.register(Registry.ITEM, new Identifier("discman", "disc_" + DISCS[i]), DISC_ITEMS[i]);
         }
         Registry.register(Registry.ITEM, new Identifier("discman", "discman_butcher"), ITEM);
         DiscArmor.register();
         DiscDevices.register();
         PalaceTrials.register();
+        RecordAbilities.register();
         HANDLER = ScreenHandlerRegistry.registerSimple(new Identifier("discman", "disc"), DiscHandler::new);
         ServerPlayNetworking.registerGlobalReceiver(SAW, (server, player, handler, buf, sender) ->
                 server.execute(() -> saw(player)));

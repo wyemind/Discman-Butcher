@@ -219,6 +219,7 @@ public final class PalacePanelEntity extends BlockEntity {
                 PalaceTrials.id("palaces/" + Discman.DISCS[theme()]));
         if (advancement != null) player.getAdvancementTracker().grantCriterion(advancement, "trial");
         say(player, "vault");
+        RecordAbilities.unlock(player, theme());
         player.playSound(SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, .8f, .8f);
     }
 

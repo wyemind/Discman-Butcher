@@ -15,9 +15,11 @@ A = R + "assets/discman/"
 put(R + "fabric.mod.json", open("fabric.mod.json", "rb").read())
 put(R + "discman.mixins.json", json.dumps({"required": True, "package": "discman.mixin", "compatibilityLevel": "JAVA_17",
     "client": ["SawPoseMixin", "FirstPersonSawMixin", "RhythmHotbarMixin", "RhythmInventoryMixin", "CineCameraMixin",
-               "CineFovMixin", "CineSkyMixin", "CineFogMixin", "HideMixin", "StatueRenderMixin", "PassiveArmorFireMixin", "PassiveArmorOverlayMixin"],
+               "CineFovMixin", "CineSkyMixin", "CineFogMixin", "HideMixin", "StatueRenderMixin", "PassiveArmorFireMixin", "PassiveArmorOverlayMixin", "RecordClientWorldMixin",
+               "RecordCameraMixin", "RecordKeyboardMixin", "RecordPlayerRenderMixin"],
     "mixins": ["PowderSnowMixin", "MagmaCollisionMixin", "SawHitMixin", "GoldStatueMixin",
-               "StatueMovementMixin", "StatueAiMixin", "DiscPassivesMixin", "PassiveArmorMixin", "VillagerTradeMixin"], "injectors": {"defaultRequire": 1}}))
+               "StatueMovementMixin", "StatueAiMixin", "DiscPassivesMixin", "PassiveArmorMixin", "VillagerTradeMixin", "RecordGravityLivingMixin",
+               "RecordGravityEntityMixin", "RecordGravityNetworkMixin", "RecordWorldTickMixin"], "injectors": {"defaultRequire": 1}}))
 NAMES = {"amethyst": "Аметистовый", "diamond": "Алмазный", "copper": "Медный", "gold": "Золотой",
          "netherite": "Незеритовый", "lapis": "Лазуритовый", "emerald": "Изумрудный"}
 lang = {"item.discman.discman_butcher": "Discman Butcher", "key.discman.track": "Discman: следующая песня",
@@ -125,6 +127,62 @@ armor_text.update({f"discman.palace.{name}": pair for name, pair in TITLES.items
 armor_text["discman.palace.cleared"] = palace_text.pop("cleared")
 armor_text.update({f"discman.palace.{key}": pair for key, pair in palace_text.items() if key.startswith("direction.")})
 armor_text.update({f"message.discman.palace.{key}": pair for key, pair in palace_text.items() if not key.startswith("direction.")})
+record_names = {
+    "amethyst": ("Повтор", "Replay"), "diamond": ("Морозная печать", "Frost Seal"),
+    "copper": ("Грозовая линия", "Thunder Line"), "gold": ("Золотой приказ", "Golden Decree"),
+    "netherite": ("Под сводом", "Under the Vault"), "lapis": ("Прилив", "Tide"),
+    "emerald": ("Крона", "Canopy"),
+}
+armor_text.update({f"discman.record.{name}": pair for name, pair in record_names.items()})
+armor_text.update({
+    "key.discman.record_flip": ("Перевернуть диск", "Flip the record"),
+    "key.discman.record_play": ("Включить сторону Б", "Play side B"),
+    "item.discman.record.locked": ("Сторона Б открывается во дворце диска", "Unlock side B at this disc's palace"),
+    "item.discman.record.a": ("Сторона А · Б: %s", "Side A · B: %s"),
+    "item.discman.record.b": ("Сторона Б · %s", "Side B · %s"),
+    "item.discman.record.controls": ("%s — сторона, %s — эффект, Shift + %s — настройка",
+                                    "%s to flip, %s to play, sneak + %s to edit"),
+})
+record_text = {
+    "recorded": ("На диск записана сторона Б — %s. Нажми B, чтобы перевернуть диск.",
+                 "Side B recorded: %s. Press B to flip the record."),
+    "locked": ("Запиши сторону Б у приёмника в сокровищнице.", "Record side B at the palace vault receiver."),
+    "side_a": ("Сторона А", "Side A"),
+    "side_b": ("Сторона Б · %s", "Side B · %s"),
+    "flip_first": ("Сначала переверни диск на сторону Б.", "Flip the record to side B first."),
+    "cooldown": ("Перезарядка · %s с", "Ready in %s s"),
+    "anchors_clear": ("Метки маршрута очищены.", "Route markers cleared."),
+    "anchors_full": ("Все %s меток заняты. Повторно отметь опору, чтобы убрать её.",
+                     "All %s markers are set. Mark an anchor again to remove it."),
+    "anchors_far": ("Следующая опора должна быть не дальше %s блоков.", "Place the next anchor within %s blocks."),
+    "anchors_count": ("Опоры отмечены · %s/%s", "Anchors marked · %s/%s"),
+    "copper_anchor": ("Наведи прицел на громоотвод и нажми Shift + V.", "Aim at a lightning rod and press sneak + V."),
+    "copper_ready": ("Отметь громоотводы через Shift + V и подойди к одному из них.", "Mark lightning rods with sneak + V and stand near one."),
+    "copper_broken": ("Одна из опор недоступна.", "A lightning rod in this link is unavailable."),
+    "copper_blocked": ("На линии есть препятствие.", "The line is obstructed."),
+    "gold_aim": ("Наведи прицел на край уступа.", "Aim at the edge of a ledge."),
+    "gold_space": ("Здесь не хватает места для лестницы.", "There is not enough room for stairs here."),
+    "gold_wait": ("Дождись, пока предыдущая лестница сложится.", "Wait for the previous stairway to fold."),
+    "gold_active": ("Золотые ступени выдвигаются.", "Golden steps are unfolding."),
+    "diamond_active": ("Морозная печать держится пять секунд.", "The frost seal lasts five seconds."),
+    "lapis_anchor": ("Отметь морской фонарь с водой над ним через Shift + V.",
+                     "Mark a sea lantern with water above it using sneak + V."),
+    "lapis_pair": ("Для прилива нужны два морских фонаря под водой на расстоянии 3–48 блоков.",
+                   "A tide needs two underwater sea lanterns 3–48 blocks apart."),
+    "lapis_channel": ("Между фонарями нужен непрерывный водный путь.", "The lanterns need a continuous water path."),
+    "lapis_on": ("Течение пошло от первого маяка ко второму.", "The current flows from the first beacon to the second."),
+    "lapis_off": ("Течение стихло.", "The current has stopped."),
+    "lapis_limit": ("Достигнут предел активных течений.", "The active current limit has been reached."),
+    "lapis_occupied": ("Это течение включил другой игрок.", "Another player owns this current."),
+    "echo_record": ("Запись идёт. Ещё раз V — остановить.", "Recording. Press V again to stop."),
+    "echo_too_short": ("Запись слишком короткая.", "The recording is too short."),
+    "echo_saved": ("Маршрут записан. V — повтор, Shift + V — новая запись.", "Route saved. V replays it, sneak + V records again."),
+    "echo_origin": ("Вернись ближе к началу записи или запиши новый маршрут.", "Return to the recorded start or record a new route."),
+    "echo_play": ("Эхо повторяет маршрут.", "Your echo is replaying its route."),
+    "netherite_roof": ("Нужен свободный путь к потолку в пределах 17 блоков.", "Find a clear ceiling within 17 blocks."),
+    "netherite_active": ("Беги по потолку. V — вернуть обычную гравитацию.", "Run on the ceiling. V restores normal gravity."),
+}
+armor_text.update({f"message.discman.record.{key}": pair for key, pair in record_text.items()})
 lang.update({key: pair[0] for key, pair in armor_text.items()})
 put(A + "lang/ru_ru.json", json.dumps(lang, ensure_ascii=False))
 english = {key: pair[1] for key, pair in armor_text.items()}
@@ -332,7 +390,7 @@ recipe("shoulder_player", [" C ", "INI", " R "], {"C": mc("copper_ingot"), "I": 
 
 # Trial palettes match the architecture and make the interactive blocks identifiable from a distance.
 panel_blocks, gate_blocks = {}, {}
-palace_palette = ("amethyst_block", "blue_ice", "cut_copper", "smooth_sandstone", "crying_obsidian",
+palace_palette = ("amethyst_block", "blue_ice", "cut_copper", "sandstone_top", "crying_obsidian",
                   "prismarine_bricks", "mossy_stone_bricks")
 for i, accent in enumerate(palace_palette):
     for lit in ("false", "true"):
@@ -356,6 +414,32 @@ for i, accent in enumerate(palace_palette):
 put(A + "blockstates/palace_panel.json", json.dumps({"variants": panel_blocks}))
 put(A + "blockstates/palace_gate.json", json.dumps({"variants": gate_blocks}))
 write_palaces(put, R)
+
+# Golden decree steps use the vanilla stair geometry with their own gold faces.
+def decree_gold(u, v):
+    edge = min(u, v, 1 - u, 1 - v)
+    tone = (.8 + .19 * math.sin((u + v) * math.pi) ** 2 + .08 * (1 - v)) * (.80 if edge < .066 else 1)
+    if .13 < u < .188 or .81 < u < .87:
+        tone *= 1.15
+    return (min(255, round(246 * tone)), min(255, round(180 * tone)), min(255, round(70 * tone)), 255)
+
+effect_texture("block/gold_record_step", 32, 32, decree_gold)
+for suffix, parent in (("", "stairs"), ("_inner", "inner_stairs"), ("_outer", "outer_stairs")):
+    put(A + f"models/block/gold_record_step{suffix}.json", json.dumps({
+        "parent": "minecraft:block/" + parent,
+        "textures": {face: "discman:block/gold_record_step" for face in ("bottom", "top", "side")},
+    }))
+step_variants = {}
+for facing, yaw in (("east", 0), ("south", 90), ("west", 180), ("north", 270)):
+    for half in ("bottom", "top"):
+        for shape in ("straight", "inner_left", "inner_right", "outer_left", "outer_right"):
+            suffix = "" if shape == "straight" else "_" + shape.split("_")[0]
+            y = (yaw + (270 if shape.endswith("left") else 0)
+                 + (90 if half == "top" and shape != "straight" else 0)) % 360
+            step_variants[f"facing={facing},half={half},shape={shape}"] = {
+                "model": "discman:block/gold_record_step" + suffix,
+                "x": 180 if half == "top" else 0, "y": y, "uvlock": True}
+put(A + "blockstates/gold_record_step.json", json.dumps({"variants": step_variants}))
 
 # ---- модель голема из Blockbench (GeckoLib) ----
 for src, dst in (("golem.geo.json", "geo/golem.geo.json"), ("golem.animation.json", "animations/golem.animation.json"),

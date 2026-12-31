@@ -128,7 +128,7 @@ public final class PassiveArmor {
 
     static void jump(ServerPlayerEntity player) {
         PassiveArmor state = get(player);
-        if (state.jumped || !player.isAlive() || player.isOnGround() || player.hasVehicle() || player.isSpectator() || player.isFallFlying()
+        if (state.jumped || RecordAbilities.inverted(player) || !player.isAlive() || player.isOnGround() || player.hasVehicle() || player.isSpectator() || player.isFallFlying()
                 || player.getAbilities().flying || player.isTouchingWater() || player.isInLava()) return;
         state.jumped = true;
         state.heat = Math.min(160, state.heat + 46);

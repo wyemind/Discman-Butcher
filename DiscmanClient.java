@@ -3,6 +3,7 @@ package discman.client;
 import discman.Discman;
 import discman.DiscDevices;
 import discman.PalaceTrials;
+import discman.RecordAbilities;
 import discman.DiscArmor;
 import discman.SawAudio;
 import discman.SawGrapple;
@@ -10,6 +11,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.BuiltinItemRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
@@ -39,6 +41,8 @@ public class DiscmanClient implements ClientModInitializer {
         BlockEntityRendererRegistry.register(DiscDevices.DEVICE, DiscDeviceRenderer::new);
         BlockEntityRendererRegistry.register(PalaceTrials.ENTITY, PalaceRenderer::new);
         ClientTickEvents.END_CLIENT_TICK.register(DiscCompanions::tick);
+        ClientTickEvents.START_WORLD_TICK.register(RecordClientFields::collect);
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> RecordClientFields.clear());
         WorldRenderEvents.AFTER_ENTITIES.register(DiscCompanions::world);
         HudRenderCallback.EVENT.register(DiscCompanions::hud);
         HudRenderCallback.EVENT.register(RhythmHud::render);
@@ -53,7 +57,7 @@ public class DiscmanClient implements ClientModInitializer {
             int disc = i;
             BuiltinItemRendererRegistry.INSTANCE.register(Discman.DISC_ITEMS[i],
                     (stack, mode, matrices, buffers, light, overlay) ->
-                            SawDiscModels.renderItem(disc, matrices, buffers, light, overlay));
+                            SawDiscModels.renderItem(disc, matrices, buffers, light, overlay, RecordAbilities.reverse(stack)));
         }
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
             if (renderer instanceof PlayerEntityRenderer player) {
@@ -113,6 +117,15 @@ public class DiscmanClient implements ClientModInitializer {
             if (client.player != null && client.player.getVehicle() instanceof discman.GolemEntity
                     && client.currentScreen == null && client.options.attackKey.isPressed() && client.player.age % 4 == 0) send(5);
         });
+        KeyBinding flipRecord = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.discman.record_flip",
+                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, "category.discman"));
+        KeyBinding playRecord = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.discman.record_play",
+                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, "category.discman"));
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (flipRecord.wasPressed()) sendRecord(client, RecordAbilities.FLIP);
+            while (playRecord.wasPressed()) sendRecord(client,
+                    client.options.sneakKey.isPressed() ? RecordAbilities.EDIT : RecordAbilities.PLAY);
+        });
         KeyBinding next = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.discman.track",
                 InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_M, "category.discman"));
         KeyBinding armor = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.discman.armor",
@@ -132,4 +145,13 @@ public class DiscmanClient implements ClientModInitializer {
             }
         });
     }
+
+    private static void sendRecord(net.minecraft.client.MinecraftClient client, int action) {
+        if (client.player == null || client.currentScreen != null || RecordAbilities.held(client.player).isEmpty()
+                || !ClientPlayNetworking.canSend(RecordAbilities.CONTROL)) return;
+        var packet = PacketByteBufs.create();
+        packet.writeByte(action);
+        ClientPlayNetworking.send(RecordAbilities.CONTROL, packet);
+    }
+
 }

@@ -19,7 +19,8 @@ final class SawDiscModels {
 
     private SawDiscModels() {}
 
-    static void renderItem(int disc, MatrixStack matrices, VertexConsumerProvider buffers, int light, int overlay) {
+    static void renderItem(int disc, MatrixStack matrices, VertexConsumerProvider buffers, int light, int overlay,
+                           boolean sideB) {
         matrices.push();
         matrices.translate(.5, .5, .5);
         matrices.scale(5.3f, 5.3f, 5.3f);
@@ -27,6 +28,14 @@ final class SawDiscModels {
                 light, overlay);
         render(mesh, disc, Vec3d.ZERO, -1, 0, 0);
         render(mesh, disc, Vec3d.ZERO, 1, 0, 0);
+        if (sideB) {
+            for (int side : new int[]{-1, 1}) for (int mark = 0; mark < 6; mark++) {
+                double angle = (mark + .5) * Math.PI / 3;
+                Vec3d start = new Vec3d(Math.cos(angle) * .058, Math.sin(angle) * .058, .022 * side);
+                Vec3d end = new Vec3d(Math.cos(angle) * .072, Math.sin(angle) * .072, .023 * side);
+                mesh.pipe(start, end, .0028, .0021, 0xFFEABB, 0xFFF9E5, 5, true);
+            }
+        }
         matrices.pop();
     }
 

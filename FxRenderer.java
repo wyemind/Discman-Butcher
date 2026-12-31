@@ -29,6 +29,12 @@ public class FxRenderer extends GeoEntityRenderer<FxEntity> {
             case FxEntity.COPPER_DASH -> CopperDashFx.trail(p, Vec3d.fromPolar(0, e.aimYaw()), camera, e.length(), t, e.getId());
             case FxEntity.DASH_STRIKE -> CopperDashFx.strike(p, camera, t, e.getId());
             case FxEntity.COPPER_WAKE -> CopperSawFx.wake(p, camera, Vec3d.fromPolar(e.aimPitch(), e.aimYaw()).multiply(e.length()), t);
+            case FxEntity.RECORD_COPPER -> RecordVisuals.copper(e, p, t);
+            case FxEntity.RECORD_GOLD -> RecordVisuals.gold(e, p, t);
+            case FxEntity.RECORD_DIAMOND -> RecordVisuals.seal(p, t);
+            case FxEntity.RECORD_LAPIS -> RecordVisuals.current(e, p, t);
+            case FxEntity.RECORD_EMERALD -> RecordVisuals.canopy(e, p, t);
+            case FxEntity.RECORD_NETHERITE -> RecordVisuals.gravity(p, t);
             case FxEntity.PALACE_ECHO -> PalaceRenderer.echo(p, e.aimYaw(), t);
             case FxEntity.NETHERITE_LEAP -> HeatEffects.leap(p, t);
             case FxEntity.SAW_GRAPPLE -> SawGrappleFx.render(e, p, here, t, delta);
